@@ -43,6 +43,7 @@ def test_endpoints_need_sign_in(client):
     assert client.get("/api/roles", params={"q": "data"}).status_code == 401
     assert client.post("/api/analyze", files={"file": ("cv.pdf", b"%PDF")}).status_code == 401
     assert client.post("/api/role-report", data={"role": "nurse"}).status_code == 401
+    assert client.get("/api/posting/12345").status_code == 401
 
 
 def test_roles_are_enforced_by_the_api(client):

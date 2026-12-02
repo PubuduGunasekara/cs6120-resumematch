@@ -83,6 +83,7 @@ from resumematch.pipeline import (
     run_pipeline,
     validate_resume,
 )
+from resumematch.preprocess.chunker import join_chunks
 from resumematch.recruit import blind as blind_review
 from resumematch.recruit import rank as recruit
 from resumematch.retrieval import filters as search_filters
@@ -305,6 +306,35 @@ def roles(q: str = "", _user: auth.User = Depends(ALL_ROLES)) -> dict:
     except IndexNotBuiltError:
         raise _error(503, "no_index", "The job postings index hasn't been built yet.") from None
     return {"suggestions": role_profile.suggest_titles(titles, q)}
+
+
+def _posting_store() -> VectorStore:
+    return VectorStore(persist_dir=resolve_persist_dir(load_config()))
+
+
+@app.get("/api/posting/{job_id}")
+def posting(job_id: str, _user: auth.User = Depends(ALL_ROLES)) -> dict:
+    """One posting's full text as stored in the index, for the citation page.
+    Citations link here rather than only to LinkedIn, where most postings in
+    the dataset have closed, so every cited passage can be read in context."""
+    if not job_id.isdigit() or len(job_id) > 20:
+        raise _error(404, "no_posting", "That posting isn't in the index.")
+    store = _posting_store()
+    chunks = store.get_posting_chunks(job_id)
+    if not chunks:
+        if store.count() == 0:
+            raise _error(503, "no_index", "The job postings index hasn't been built yet.")
+        raise _error(404, "no_posting", "That posting isn't in the index.")
+    # One entry per field, in index order (description first), with the
+    # chunk overlap removed so no sentence shows twice.
+    sections = list(dict.fromkeys(c["section"] for c in chunks))
+    first = chunks[0]
+    return {
+        "job_id": job_id, "title": first["title"], "company": first.get("company_name"),
+        "url": first.get("job_posting_url"),
+        "chunks": [{"section": s, "text": join_chunks([c["text"] for c in chunks if c["section"] == s])}
+                   for s in sections],
+    }
 
 
 @app.post("/api/role-report")

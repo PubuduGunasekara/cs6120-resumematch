@@ -133,3 +133,17 @@ def _pack_sentences(sentences: list[str], chunk_size: int, chunk_overlap: int) -
             spans[-2:] = [(prev_start, last_end)]
 
     return [" ".join(units[a:b]) for a, b in spans]
+
+
+def join_chunks(texts: list[str]) -> str:
+    """The inverse of _pack_sentences for display: consecutive chunks of one
+    field joined back into one text, with the overlap each chunk repeats
+    from the previous one removed. Chunks are words joined by single spaces,
+    so the overlap is the longest run of words that ends one chunk and
+    starts the next."""
+    words: list[str] = []
+    for text in texts:
+        nxt = text.split()
+        overlap = next((k for k in range(min(len(words), len(nxt)), 0, -1) if words[-k:] == nxt[:k]), 0)
+        words.extend(nxt[overlap:])
+    return " ".join(words)

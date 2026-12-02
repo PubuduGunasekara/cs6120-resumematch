@@ -435,3 +435,51 @@ def test_chat_no_answer_and_bad_input(monkeypatch):
     assert c.post("/api/chat", json={"question": "What about ECMO?", "resume_text": RESUME}).json()["message"] == NO_ANSWER
     assert c.post("/api/chat", json={"question": "a", "resume_text": RESUME}).json()["detail"]["code"] == "bad_question"
     assert c.post("/api/chat", json={"question": "x" * 500, "resume_text": RESUME}).status_code == 400
+
+
+class FakePostingStore:
+    """get_posting_chunks as VectorStore returns it: description chunks first,
+    each repeating the end of the previous one."""
+
+    def __init__(self, chunks, total=10):
+        self.chunks, self.total = chunks, total
+
+    def get_posting_chunks(self, job_id):
+        return [c for c in self.chunks if c["job_id"] == job_id]
+
+    def count(self):
+        return self.total
+
+
+def _chunk(text, section="description", job_id="42"):
+    return {"text": text, "section": section, "job_id": job_id, "title": "Data Engineer",
+            "company_name": "Acme", "job_posting_url": "https://www.linkedin.com/jobs/view/42", "distance": None}
+
+
+def test_posting_returns_the_full_text_once_per_section(monkeypatch):
+    store = FakePostingStore([_chunk("We build pipelines. You know Spark."),
+                              _chunk("You know Spark. You use Airflow daily."),
+                              _chunk("Spark, Airflow, dbt", section="skills_desc")])
+    monkeypatch.setattr(api, "_posting_store", lambda: store)
+    r = TestClient(api.app).get("/api/posting/42")
+    assert r.status_code == 200
+    assert r.json() == {
+        "job_id": "42", "title": "Data Engineer", "company": "Acme",
+        "url": "https://www.linkedin.com/jobs/view/42",
+        "chunks": [{"section": "description", "text": "We build pipelines. You know Spark. You use Airflow daily."},
+                   {"section": "skills_desc", "text": "Spark, Airflow, dbt"}],
+    }
+
+
+def test_posting_not_in_the_index_is_404(monkeypatch):
+    monkeypatch.setattr(api, "_posting_store", lambda: FakePostingStore([_chunk("x")]))
+    client = TestClient(api.app)
+    assert client.get("/api/posting/999").json()["detail"]["code"] == "no_posting"
+    assert client.get("/api/posting/999").status_code == 404
+    assert client.get("/api/posting/not-a-number").status_code == 404
+
+
+def test_posting_without_an_index_is_503(monkeypatch):
+    monkeypatch.setattr(api, "_posting_store", lambda: FakePostingStore([], total=0))
+    r = TestClient(api.app).get("/api/posting/42")
+    assert r.status_code == 503 and r.json()["detail"]["code"] == "no_index"
