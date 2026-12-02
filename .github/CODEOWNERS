@@ -1,0 +1,112 @@
+# Who reviews what. GitHub requests a review from the owner of every file a
+# pull request touches. The last matching pattern wins, so the default owner
+# comes first and specific paths follow. Ownership follows the project
+# proposal; see CONTRIBUTING.md.
+
+# Default: repository and CI (Pubudu)
+*                                             @PubuduGunasekara
+
+# ---------------------------------------------------------------------------
+# Pubudu Gunasekara: retrieval, indexing, filters, role exploration,
+# blind ranking and redaction, repository and CI, evaluation
+# ---------------------------------------------------------------------------
+/.github/                                     @PubuduGunasekara
+/eval/                                        @PubuduGunasekara
+/config.yaml                                  @PubuduGunasekara
+/pyproject.toml                               @PubuduGunasekara
+/requirements.txt                             @PubuduGunasekara
+/Makefile                                     @PubuduGunasekara
+/src/resumematch/pipeline.py                  @PubuduGunasekara
+/src/resumematch/retrieval/                   @PubuduGunasekara
+/src/resumematch/market/                      @PubuduGunasekara
+/src/resumematch/recruit/                     @PubuduGunasekara
+/src/resumematch/ingest/job_postings_loader.py  @PubuduGunasekara
+/src/resumematch/preprocess/boilerplate.py    @PubuduGunasekara
+/src/resumematch/preprocess/chunker.py        @PubuduGunasekara
+/src/resumematch/preprocess/redact.py         @PubuduGunasekara
+/scripts/build_index.py                       @PubuduGunasekara
+/scripts/build_posting_details.py             @PubuduGunasekara
+/scripts/rebuild_index_settings.py            @PubuduGunasekara
+/scripts/eval_search_recall.py                @PubuduGunasekara
+/scripts/make_sample_index.py                 @PubuduGunasekara
+/scripts/fetch_sample_index.py                @PubuduGunasekara
+/tests/test_boilerplate.py                    @PubuduGunasekara
+/tests/test_chunker.py                        @PubuduGunasekara
+/tests/test_filters.py                        @PubuduGunasekara
+/tests/test_fusion.py                         @PubuduGunasekara
+/tests/test_retrieval.py                      @PubuduGunasekara
+/tests/test_role_profile.py                   @PubuduGunasekara
+/tests/test_recruit.py                        @PubuduGunasekara
+/tests/test_redact.py                         @PubuduGunasekara
+/tests/test_pipeline.py                       @PubuduGunasekara
+/tests/test_fetch_sample_index.py             @PubuduGunasekara
+# Pubudu's pages in web/ are listed at the end, after /web/.
+
+# ---------------------------------------------------------------------------
+# Chidvilash Yeccharla: requirement extraction, claim verification and
+# entailment, bullet rewrites, cover letters, interview questions,
+# Ollama serving on the GPU
+# ---------------------------------------------------------------------------
+/src/resumematch/generation/gap_analysis.py   @chidvilash333
+/src/resumematch/generation/job_report.py     @chidvilash333
+/src/resumematch/generation/tailor.py         @chidvilash333
+/src/resumematch/generation/interview.py      @chidvilash333
+/src/resumematch/generation/ollama_client.py  @chidvilash333
+/src/resumematch/generation/text_clean.py     @chidvilash333
+/scripts/audit_grounding.py                   @chidvilash333
+/scripts/benchmark.py                         @chidvilash333
+/scripts/wait_for_ollama.py                   @chidvilash333
+/tests/test_gap_analysis.py                   @chidvilash333
+/tests/test_job_report.py                     @chidvilash333
+/tests/test_tailor.py                         @chidvilash333
+/tests/test_interview.py                      @chidvilash333
+/tests/test_ollama_client.py                  @chidvilash333
+/tests/test_text_clean.py                     @chidvilash333
+
+# ---------------------------------------------------------------------------
+# Ishan Gupta: resume parsing, validation, section splitting, spelling
+# correction, version comparison, the assistant, FastAPI, sign-in,
+# Next.js, Docker, Google Cloud deployment
+# ---------------------------------------------------------------------------
+/src/resumematch/ingest/parse_resume.py       @ishangupta4
+/src/resumematch/ingest/validate.py           @ishangupta4
+/src/resumematch/preprocess/resume_sections.py  @ishangupta4
+/src/resumematch/preprocess/query_correction.py  @ishangupta4
+/src/resumematch/generation/compare.py        @ishangupta4
+/src/resumematch/chat/                        @ishangupta4
+/src/resumematch/api/                         @ishangupta4
+/src/resumematch/frontend/                    @ishangupta4
+/src/resumematch/health.py                    @ishangupta4
+/scripts/eval_query_correction.py             @ishangupta4
+/scripts/eval_resume_coverage.py              @ishangupta4
+/tests/test_api.py                            @ishangupta4
+/tests/test_auth.py                           @ishangupta4
+/tests/test_assistant.py                      @ishangupta4
+/tests/test_chat.py                           @ishangupta4
+/tests/test_compare.py                        @ishangupta4
+/tests/test_health.py                         @ishangupta4
+/tests/test_render.py                         @ishangupta4
+/tests/test_validate.py                       @ishangupta4
+/tests/test_resume_fixtures.py                @ishangupta4
+/tests/test_resume_sections.py                @ishangupta4
+/tests/test_query_correction.py               @ishangupta4
+/web/                                         @ishangupta4
+/Dockerfile                                   @ishangupta4
+/docker-compose.local.yml                     @ishangupta4
+/docker-compose.gcp.yml                       @ishangupta4
+/entrypoint.sh                                @ishangupta4
+/.dockerignore                                @ishangupta4
+/.env.example                                 @ishangupta4
+/gcp/                                         @ishangupta4
+
+# Pages inside web/ that belong to other owners (listed after /web/ so they win)
+/web/app/role/                                @PubuduGunasekara
+/web/app/recruit/                             @PubuduGunasekara
+/web/components/Filters.tsx                   @PubuduGunasekara
+/web/app/tailor/                              @chidvilash333
+/web/components/Tailor.tsx                    @chidvilash333
+
+# Docs: shared. Anyone on the team can approve.
+/docs/                                        @PubuduGunasekara @chidvilash333 @ishangupta4
+/README.md                                    @PubuduGunasekara @chidvilash333 @ishangupta4
+/CONTRIBUTING.md                              @PubuduGunasekara @chidvilash333 @ishangupta4
