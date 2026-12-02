@@ -1,0 +1,58 @@
+# GCP profile: NVIDIA GPU for Ollama. On the VM (nvidia-container-toolkit
+# installed), from the repo root:
+#   docker compose -f docker-compose.gcp.yml up --build -d
+#
+# Copy the index up first instead of rebuilding it on paid GPU hours:
+#   gcloud compute scp --recurse chroma_db data/processed <vm>:~/resumematch/ --zone=<zone>
+# (without it the container builds the index itself, ~40+ min.)
+
+services:
+  ollama:
+    image: ollama/ollama:0.40.15   # pinned: supports JSON-schema output
+    volumes:
+      - ollama_models:/root/.ollama
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    restart: unless-stopped
+
+  api:
+    build: .
+    depends_on:
+      - ollama
+    environment:
+      - APP_MODE=api
+      - OLLAMA_HOST=http://ollama:11434
+      # Default model; set OLLAMA_MODEL_GCP to compare another one on the GPU.
+      - OLLAMA_MODEL=${OLLAMA_MODEL_GCP:-llama3.2:3b}
+      - EMBEDDING_MODEL=BAAI/bge-small-en-v1.5
+      - CHROMA_PERSIST_DIR=/app/chroma_db
+      - KAGGLEHUB_CACHE=/app/data/raw/kagglehub
+      - KAGGLE_USERNAME=${KAGGLE_USERNAME:-}
+      - KAGGLE_KEY=${KAGGLE_KEY:-}
+      # Sign-in (see .env.example). Set SESSION_SECRET on the VM so sign-ins survive
+      # restarts, and COOKIE_SECURE=1 once the site is served over HTTPS.
+      - DEMO_PASSWORD=${DEMO_PASSWORD:-resumematch-demo}
+      - DEMO_PASSWORD_PUBLIC=${DEMO_PASSWORD_PUBLIC:-1}
+      - SESSION_SECRET=${SESSION_SECRET:-}
+      - COOKIE_SECURE=${COOKIE_SECURE:-0}
+    volumes:
+      - ./chroma_db:/app/chroma_db
+      - ./data/processed:/app/data/processed
+      - ./data/raw:/app/data/raw
+    restart: unless-stopped
+
+  web:
+    build: ./web
+    depends_on:
+      - api
+    ports:
+      - "3100:3100"
+    restart: unless-stopped
+
+volumes:
+  ollama_models:

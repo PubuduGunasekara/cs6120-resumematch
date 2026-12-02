@@ -1,0 +1,34 @@
+# Parsing (resume side)
+pypdf==5.1.0
+python-docx==1.1.2
+
+# Dataset download + processing (job-postings side)
+kagglehub==0.3.4
+pandas==2.2.3
+
+# Embeddings
+sentence-transformers==3.3.1
+
+# Vector store
+chromadb==0.5.23
+# chromadb 0.5 calls posthog.capture() with the pre-6.0 signature; newer posthog
+# raises before it checks the 'disabled' flag and logs an error on every start.
+# Telemetry itself is turned off in retrieval/vector_store.py.
+posthog==3.7.0
+
+# LLM client (talks to the local Ollama REST API; no SDK needed, but this
+# keeps retries/timeouts simple)
+requests==2.32.3
+
+# JSON API for the Next.js site (web/)
+fastapi==0.162.2
+uvicorn==0.54.0
+python-multipart==0.0.20
+
+# Config
+python-dotenv==1.0.1
+PyYAML==6.0.2
+
+# Dev / test
+pytest==8.3.4
+ruff==0.8.4
