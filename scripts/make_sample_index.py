@@ -18,7 +18,6 @@ import argparse
 import hashlib
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -28,6 +27,8 @@ from pathlib import Path
 
 import chromadb
 from chromadb.config import Settings
+
+from resumematch.preprocess.redact import has_contacts
 
 ATTRIBUTION = """# Attribution
 
@@ -68,8 +69,6 @@ ATTRIBUTION.md), indicate if changes were made, and distribute your contribution
 license. The ResumeMatch source code is separately licensed under the MIT License.
 """
 
-EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}")
-PHONE = re.compile(r"(?<![\w-])(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}(?![\w-])")
 
 
 def sha256(path: Path) -> str:
@@ -103,7 +102,8 @@ def main():
     details = json.loads((processed / "posting_details.json").read_text())
     (processed / "posting_details.json").write_text(json.dumps({j: details[j] for j in job_ids if j in details}))
 
-    leftovers = [d for d in stored["documents"] if EMAIL.search(d) or PHONE.search(d)]
+    leftovers = [d for d in stored["documents"] if has_contacts(d)]
+    leftovers += [b for b in json.loads((processed / "boilerplate_sentences.json").read_text()) if has_contacts(b)]
     leftovers += [w for w in json.loads((processed / "domain_vocab.json").read_text()) if "@" in w]
     if leftovers:
         raise SystemExit(f"{len(leftovers)} items still contain contact details; not packing. First: {leftovers[0][:80]!r}")
