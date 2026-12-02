@@ -83,6 +83,54 @@ def indexed_postings(persist_dir: str) -> int | None:
         return None
 
 
+def retrieve_postings(
+    resume_text: str,
+    config: dict,
+    store: VectorStore,
+    domain_vocabulary: dict[str, float] | None = None,
+    apply_correction: bool = True,
+    allowed: set[str] | None = None,
+    top_k: int | None = None,
+    embedder: Embedder | None = None,
+) -> tuple[list[dict], list[ResumeSection], list[CorrectionResult]]:
+    """The retrieval half of run_pipeline: typo correction, sections, search
+    and fusion, with no model call. Kept separate so scripts/evaluate.py
+    measures exactly what the app retrieves. top_k overrides config (the
+    evaluation ranks 10 postings; the report uses 5)."""
+    corrections: list[CorrectionResult] = []
+    if apply_correction and domain_vocabulary is not None:
+        corrected_text, considered = correct_query(resume_text, domain_vocabulary, **config["query_correction"])
+        corrections = [c for c in considered if c.was_corrected]
+    else:
+        # Correction off, or no vocabulary yet (index not built with the
+        # current build_index.py) -- skip rather than fail.
+        corrected_text = resume_text
+
+    # Must match whatever EMBEDDING_MODEL scripts/build_index.py was run
+    # with -- a different model here would embed queries into a space
+    # that doesn't match the index, silently returning garbage matches
+    # rather than erroring.
+    if embedder is None:
+        embedder = Embedder(model_name=os.environ.get("EMBEDDING_MODEL", "BAAI/bge-small-en-v1.5"))
+
+    # One query per resume section, never the whole resume at once: the
+    # embedder reads at most max_tokens (512) and silently drops the rest.
+    # Results are fused per posting with reciprocal rank fusion.
+    sections = split_resume(
+        corrected_text, count_tokens=embedder.count_tokens, max_tokens=embedder.max_tokens - 32
+    )
+    retrieved = retrieve_for_resume(
+        sections,
+        embedder,
+        store,
+        top_k=top_k or config["retrieval"]["top_k"],
+        per_section_k=config["retrieval"]["per_section_k"],
+        max_per_company=config["retrieval"]["max_per_company"],
+        allowed=allowed,
+    )
+    return retrieved, sections, corrections
+
+
 def run_pipeline(
     resume_path: str,
     config_path: str = "config.yaml",
@@ -130,37 +178,9 @@ def run_pipeline(
     if allowed is not None and not allowed:
         raise NoPostingsMatch(filters.describe())
 
-    corrections: list[CorrectionResult] = []
-    if apply_correction and domain_vocabulary is not None:
-        corrected_text, considered = correct_query(resume_text, domain_vocabulary, **config["query_correction"])
-        corrections = [c for c in considered if c.was_corrected]
-    else:
-        # Correction off, or no vocabulary yet (index not built with the
-        # current build_index.py) -- skip rather than fail.
-        corrected_text = resume_text
-
-    # Must match whatever EMBEDDING_MODEL scripts/build_index.py was run
-    # with -- a different model here would embed queries into a space
-    # that doesn't match the index, silently returning garbage matches
-    # rather than erroring.
-    embedding_model = os.environ.get("EMBEDDING_MODEL", "BAAI/bge-small-en-v1.5")
-    embedder = Embedder(model_name=embedding_model)
-
-    # One query per resume section, never the whole resume at once: the
-    # embedder reads at most max_tokens (512) and silently drops the
-    # rest, which cut the test resume's EXPERIENCE and SKILLS entirely.
-    # Results are fused per posting with reciprocal rank fusion.
-    sections = split_resume(
-        corrected_text, count_tokens=embedder.count_tokens, max_tokens=embedder.max_tokens - 32
-    )
-    retrieved = retrieve_for_resume(
-        sections,
-        embedder,
-        store,
-        top_k=config["retrieval"]["top_k"],
-        per_section_k=config["retrieval"]["per_section_k"],
-        max_per_company=config["retrieval"]["max_per_company"],
-        allowed=allowed,
+    retrieved, sections, corrections = retrieve_postings(
+        resume_text, config, store, domain_vocabulary=domain_vocabulary,
+        apply_correction=apply_correction, allowed=allowed,
     )
 
     client = OllamaClient()
