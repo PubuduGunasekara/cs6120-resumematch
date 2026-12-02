@@ -24,7 +24,7 @@ import requests
 VERSION = "v1"
 URL = ("https://github.com/PubuduGunasekara/cs6120-resumematch/releases/download/"
        f"sample-index-{VERSION}/resumematch-sample-index-{VERSION}.tar.gz")
-SHA256 = "56b52bfd63997a8ec7c033bd4fa4878911a3b19255e72ded1fff9dceff556e99"
+SHA256 = "b0e0452d900460109d941fa0c262bb0a51ab77a3074f08a220c0e9494f92c13e"
 ALLOWED_TOP = {"chroma_db", "data", "ATTRIBUTION.md", "DATA_LICENSE.txt", "SAMPLE_INFO.json"}
 NOTES = {"ATTRIBUTION.md", "DATA_LICENSE.txt", "SAMPLE_INFO.json"}  # placed in data/processed/
 PROCESSED_FILES = ["domain_vocab.json", "posting_details.json", "boilerplate_sentences.json"]
