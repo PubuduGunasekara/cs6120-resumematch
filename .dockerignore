@@ -1,5 +1,7 @@
 # Never send secrets or bulky local state into the image build.
 .env
+# Real resumes kept for local testing (also ignored by git).
+eval/private/
 .venv/
 venv/
 .git/
