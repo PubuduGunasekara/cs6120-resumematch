@@ -7,7 +7,9 @@ export function middleware(request: NextRequest) {
   if (request.cookies.has("rm_session")) return NextResponse.next();
   const url = request.nextUrl.clone();
   url.pathname = "/login";
-  url.search = request.nextUrl.pathname === "/" ? "" : `?next=${encodeURIComponent(request.nextUrl.pathname)}`;
+  // Keep the query too: a citation link (/posting/123?q=...) needs its passage after sign-in.
+  const { pathname, search } = request.nextUrl;
+  url.search = pathname === "/" && !search ? "" : `?next=${encodeURIComponent(pathname + search)}`;
   return NextResponse.redirect(url);
 }
 

@@ -78,3 +78,12 @@ export interface RoleReport {
     work_types?: { name: string; postings: number }[];
   };
 }
+
+// Mirrors resumematch.api.app.posting (GET /api/posting/{job_id}).
+export interface Posting {
+  job_id: string;
+  title: string;
+  company: string | null;
+  url: string | null;
+  chunks: { section: "description" | "skills_desc"; text: string }[];
+}

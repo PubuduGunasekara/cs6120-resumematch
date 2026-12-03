@@ -64,6 +64,6 @@ export const useSession = () => useContext(SessionContext);
 /** Send the browser to /login when an API call says the session is gone. */
 export function handleSignedOut(res: Response): boolean {
   if (res.status !== 401) return false;
-  window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`;
+  window.location.href = `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
   return true;
 }
