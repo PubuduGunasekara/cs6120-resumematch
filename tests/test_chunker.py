@@ -2,7 +2,7 @@
 short-tail folding, boilerplate removal)."""
 
 from resumematch.ingest.job_postings_loader import JobPosting
-from resumematch.preprocess.chunker import chunk_job_posting
+from resumematch.preprocess.chunker import chunk_job_posting, join_chunks
 
 
 def make_posting(description="Software Engineer role requiring Python and SQL.", skills_desc=None):
@@ -127,3 +127,19 @@ def test_boilerplate_and_legal_text_are_removed_but_requirements_kept():
 def test_all_boilerplate_field_produces_no_chunks():
     posting = make_posting(description="We are an equal opportunity employer and value diversity at our company.")
     assert chunk_job_posting(posting) == []
+
+
+def test_join_chunks_restores_the_text_without_the_overlap():
+    # 60 distinct sentences, so the posting needs several overlapping chunks.
+    sentences = [f"Requirement number {i} is experience with tool{i} in production." for i in range(60)]
+    chunks = chunk_job_posting(make_posting(description=" ".join(sentences)), chunk_size=120, chunk_overlap=30)
+    assert len(chunks) > 2
+    joined = join_chunks([c.text for c in chunks])
+    assert joined == " ".join(sentences)
+    assert all(joined.count(s) == 1 for s in sentences)
+
+
+def test_join_chunks_keeps_chunks_without_overlap_whole():
+    assert join_chunks(["Python and SQL.", "Kubernetes on AWS."]) == "Python and SQL. Kubernetes on AWS."
+    assert join_chunks(["Only one chunk."]) == "Only one chunk."
+    assert join_chunks([]) == ""
