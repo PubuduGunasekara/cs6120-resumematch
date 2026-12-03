@@ -10,6 +10,7 @@ import pytest
 from resumematch.generation.gap_analysis import (
     MAX_ITEMS,
     CitedClaim,
+    _found,
     check_claims,
     evidence_in_resume,
     key_terms,
@@ -306,3 +307,36 @@ def test_model_is_not_asked_for_an_unused_summary():
     schema = response_schema(num_excerpts=5)
     assert "summary" not in schema["properties"] and schema["required"] == ["matched", "missing"]
     assert "summary" not in build_prompt("resume", make_chunks()).lower().split("respond with json")[0].split("pick the most")[1]
+
+
+# False gaps from the browser checklist (backend resume 01).
+BACKEND_RESUME = ("Messaging and data: Apache Kafka, RabbitMQ, PostgreSQL, Redis, MongoDB\n"
+                  "Cloud and tools: AWS (EC2, S3, SQS, RDS), Docker, Kubernetes, Jenkins, Gradle, Grafana, Git")
+
+
+@pytest.mark.parametrize("req", ["NoSQL databases", "Experience with No-SQL stores", "Cloud technologies"])
+def test_category_terms_are_shown_by_their_members(req):
+    c = claim(req, kind="missing", excerpt=f"Requires {req}.")
+    check_claims([c], BACKEND_RESUME)
+    assert c.issue == "listed as missing, but the resume mentions it"
+
+
+def test_a_member_quote_proves_a_category_requirement():
+    c = claim("NoSQL databases", quote="PostgreSQL, Redis, MongoDB", excerpt="Experience with NoSQL databases.")
+    check_claims([c], BACKEND_RESUME)
+    assert c.issue is None
+
+
+@pytest.mark.parametrize("req, resume", [
+    ("NoSQL databases", "Databases: PostgreSQL, MySQL"),       # relational only
+    ("Cloud technologies", "Docker, Kubernetes on premises"),  # no cloud provider
+    ("MongoDB", "Experience with NoSQL databases"),            # categories never prove a member
+])
+def test_categories_do_not_create_matches(req, resume):
+    assert key_terms(req) and not _found(key_terms(req), resume)
+
+
+def test_spacing_variants_become_one_term():
+    assert key_terms("GIT HUB") == key_terms("GitHub") == ["github"]
+    assert key_terms("No-SQL") == key_terms("NoSQL") == ["nosql"]
+    assert key_terms("Information Technology degree") == ["information", "technology", "degree"]

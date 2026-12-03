@@ -167,7 +167,7 @@ expertise exposure familiarity familiar proficiency proficient understanding abi
 years year hands working work excellent good basic advanced deep demonstrated
 preferred required requirement nice have must services service tools tool concepts
 development developer programming language languages environment environments
-current s microsoft minimum certification certifications certificate certified
+current s microsoft minimum certification certifications certificate certified technologies
 """.split())
 
 
@@ -188,6 +188,10 @@ _SYNONYMS = [
     (r"enterprise resource planning", "erp"), (r"computer aided design", "cad"),
     (r"lean six sigma", "six sigma"), (r"machine learning", "ml"), (r"artificial intelligence", "ai"),
     (r"continuous integration", "ci"), (r"amazon web services", "aws"), (r"google cloud( platform)?", "gcp"),
+    # Spacing variants from parsing and from how postings write names.
+    # "NoSQL databases" is one skill: the phrase becomes one term, so the
+    # category rule below can match it.
+    (r"git hub", "github"), (r"no ?sql( databases?| data ?stores?| stores?)?", "nosql"),
 ]
 _SYNONYM_RES = [(re.compile(rf"\b{pattern}\b"), abbr) for pattern, abbr in _SYNONYMS]
 
@@ -214,9 +218,21 @@ def _stem(word: str) -> str:
     return word[:-1] if len(word) > 3 and word.endswith("s") and not word.endswith("ss") else word
 
 
+# A category term is shown by any of its members, one way only: a resume
+# listing MongoDB shows "NoSQL databases", but "NoSQL" doesn't show MongoDB.
+# Real false gaps in the browser checklist: "NoSQL databases" for a resume
+# listing Redis and MongoDB; "Cloud technologies" for one listing AWS.
+# Kept to members that always belong to the category.
+_CATEGORY_MEMBERS = {
+    "nosql": ("mongodb", "redis", "cassandra", "dynamodb", "couchbase", "couchdb", "neo4j", "hbase"),
+    "cloud": ("aws", "azure", "gcp"),
+}
+
+
 def _found(terms: list[str], text: str) -> list[str]:
     haystack = f" {' '.join(_stem(w) for w in _canonical(_normalize(text)).split())} "
-    return [t for t in terms if f" {_stem(t)} " in haystack]
+    return [t for t in terms if f" {_stem(t)} " in haystack
+            or any(f" {_stem(m)} " in haystack for m in _CATEGORY_MEMBERS.get(t, ()))]
 
 
 def _mentions(terms: list[str], text: str) -> bool:
