@@ -1,0 +1,18 @@
+% Source of pdf_artifacts.pdf, used by tests/test_text_normalize.py.
+% Rebuild with: pdflatex pdf_artifacts.tex
+%
+% \pdfgentounicode=0 leaves out the ToUnicode map, as many PDF tools do,
+% so pypdf reads ligature glyphs by name and returns U+FB01 to U+FB04.
+% The narrow \parbox makes TeX hyphenate words at line breaks. Default
+% LaTeX also gives curly quotes, en and em dashes and the bullet glyph.
+\pdfgentounicode=0
+\documentclass{article}
+\pagestyle{empty}
+\begin{document}
+\noindent EXPERIENCE\par\medskip
+\noindent\parbox{4.1cm}{Led an efficient workflow with fluent offline reporting and configured the development environment.}\par
+\begin{itemize}
+\item Reduced ``cold start'' latency by 40\%, 2019--2021 --- end-to-end.
+\item Wrote Jenkins pipelines for the team's CI/CD.
+\end{itemize}
+\end{document}

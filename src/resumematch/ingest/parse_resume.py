@@ -3,9 +3,15 @@
 Design note: keep this dumb on purpose. No layout reconstruction, no
 column detection, just readable text. Chunking downstream is
 what has to be smart, not this.
+
+The text is passed through normalize_extracted_text before it is
+returned, so ligatures, line-break hyphens, curly quotes, bullets and
+spacing from PDF and Word extraction don't reach matching.
 """
 
 from pathlib import Path
+
+from resumematch.preprocess.text_normalize import normalize_extracted_text
 
 
 def parse_resume(file_path: str | Path) -> str:
@@ -13,8 +19,9 @@ def parse_resume(file_path: str | Path) -> str:
     Input:
         file_path: path to a .pdf or .docx resume file.
     Output:
-        The resume's text content as a single string, with page/section
-        boundaries preserved as newlines (not stripped into one blob).
+        The resume's text content as a single string, normalized by
+        normalize_extracted_text, with page/section boundaries preserved
+        as newlines (not stripped into one blob).
     Raises:
         ValueError: if the file extension isn't .pdf or .docx.
         FileNotFoundError: if file_path doesn't exist.
@@ -25,9 +32,9 @@ def parse_resume(file_path: str | Path) -> str:
 
     suffix = path.suffix.lower()
     if suffix == ".pdf":
-        return _parse_pdf(path)
+        return normalize_extracted_text(_parse_pdf(path))
     elif suffix == ".docx":
-        return _parse_docx(path)
+        return normalize_extracted_text(_parse_docx(path))
     else:
         raise ValueError(f"Unsupported resume format: {suffix} (expected .pdf or .docx)")
 
