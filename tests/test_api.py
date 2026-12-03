@@ -35,7 +35,7 @@ def fake_result() -> PipelineResult:
     report = JobReport([job], [LearnItem("Siemens NX", 1, False)], "Your closest match is RN ICU", "These are the 1 postings closest to your resume.",
                        best=job, analysis=analysis)
     return PipelineResult(gap_analysis=analysis, corrections=[], sections=[ResumeSection("SKILLS", RESUME)],
-                          retrieved=[{"title": "RN ICU", "company_name": "Southcoast Health", "matched_sections": ["SKILLS"]}],
+                          retrieved=[{"job_id": "7", "title": "RN ICU", "company_name": "Southcoast Health", "matched_sections": ["SKILLS"]}],
                           report=report, resume_text=RESUME)
 
 
@@ -53,7 +53,9 @@ def test_analyze_returns_the_report(client):
     job = body["jobs"][0]
     assert [q["status"] for q in job["requirements"]] == ["shown", "not_found"]
     assert job["highlight"] == [[RESUME.index("ACLS"), RESUME.index("ACLS") + len("ACLS, BLS")]]
-    assert body["how"]["rejected"][0]["issue"] == "an employer benefit, not a requirement"
+    assert body["how"]["rejected"] == [{"requirement": "Child care", "claimed_as": "missing",
+                                        "issue": "an employer benefit, not a requirement",
+                                        "job_id": "7", "title": "RN ICU"}]
 
 
 def test_wrong_file_type_is_refused_plainly(client):

@@ -47,9 +47,18 @@ export interface Report {
     sections: string[];
     retrieved: { title: string; company: string | null; matched_sections: string[] }[];
     corrections: { original: string; corrected: string }[];
-    rejected: { requirement: string; claimed_as: string; issue: string }[];
+    rejected: RemovedClaim[];
     attempts: number;
   };
+}
+
+/** A claim the model proposed that a check removed (report.how.rejected). */
+export interface RemovedClaim {
+  requirement: string;
+  claimed_as: "matched" | "missing" | string;
+  issue: string;
+  job_id: string;
+  title: string | null;
 }
 
 // Mirrors resumematch.api.app.role_report_to_json.
