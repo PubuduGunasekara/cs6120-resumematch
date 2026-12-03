@@ -113,3 +113,32 @@ def test_section_comes_from_the_best_matching_line_and_caps_lists_are_not_headin
     assert reqs == {"5+ years Java backend development": "required", "AWS EC2 S3 SQS": "preferred"}
     source = check_requirements(["5+ years Java backend development"], job)[0].source
     assert source == "5+ years of backend development in Java"       # not the title line
+
+
+# The job description from the browser checklist: one paragraph, inline labels.
+PARAGRAPH_JOB = (
+    "Senior Backend Engineer. We build payment services. Requirements: 5+ years of experience with Java and "
+    "Spring Boot. Experience with Apache Kafka or another message broker. Strong SQL and PostgreSQL skills. "
+    "Experience with Docker and Kubernetes on AWS. Preferred: Redis, observability with Grafana or Prometheus, "
+    "and a bachelor's degree in Computer Science or a related field."
+)
+
+
+def test_inline_labels_set_importance_inside_a_paragraph():
+    reqs = {r.text: r.importance for r in check_requirements(
+        ["5+ years of Java and Spring Boot", "Apache Kafka", "Docker and Kubernetes on AWS", "Redis",
+         "Grafana or Prometheus"], PARAGRAPH_JOB)}
+    assert reqs == {"5+ years of Java and Spring Boot": "required", "Apache Kafka": "required",
+                    "Docker and Kubernetes on AWS": "required", "Redis": "preferred",
+                    "Grafana or Prometheus": "preferred"}
+
+
+def test_a_label_without_a_cue_does_not_end_the_section():
+    job = "Requirements:\n- Location: Austin, TX\n- Skills: Java and Spring Boot\n" + "About the team. " * 10
+    assert check_requirements(["Java and Spring Boot"], job)[0].importance == "required"
+
+
+def test_segments_split_inline_labels_and_keep_whole_line_headings():
+    from resumematch.recruit.rank import _segments
+    assert _segments("Intro text. Requirements: Java. Preferred: Redis.\nNICE TO HAVE\nGo") == [
+        ("unspecified", "Intro text. "), ("required", "Java. "), ("preferred", "Redis."), ("preferred", "Go")]
