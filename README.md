@@ -46,14 +46,22 @@ cp .env.example .env
 ollama pull llama3.2:3b
 ```
 
-Build an index. A 2,000-posting index needs Kaggle credentials in `.env`:
+Download the prebuilt sample index (2,000 postings, no Kaggle account needed). It comes from the
+[`sample-index-v1`](https://github.com/PubuduGunasekara/cs6120-resumematch/releases/tag/sample-index-v1)
+release; the script checks its SHA-256 before unpacking it into `chroma_db/` and `data/processed/`:
 
 ```bash
-make index-small
+make sample-index
 ```
 
-The full index is `.venv/bin/python scripts/build_index.py` with no limit. A prebuilt sample index
-(`make sample-index`) will be available once it is published as a release of this repository.
+The sample index is for development. The demo and the evaluation use the full index, built from the
+dataset with Kaggle credentials in `.env`:
+
+```bash
+.venv/bin/python scripts/build_index.py
+```
+
+`make index-small` builds a 2,000-posting index from the dataset instead of downloading one.
 
 Start the API, then the site in a second terminal:
 
