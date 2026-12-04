@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import * as I from "@/components/Icons";
 import type { Job, Requirement } from "@/lib/types";
 
@@ -64,7 +65,10 @@ export function Checklist({ job }: { job: Job }) {
           <StatusIcon status={r.status} />
           <div className="check-body">
             <p className="check-title">
-              {r.text}
+              {r.posting_sentence
+                ? <Link className="cite-link" href={{ pathname: `/posting/${job.job_id}`, query: { q: r.posting_sentence } }}
+                        title={`The posting: "${r.posting_sentence}"`}>{r.text}</Link>
+                : r.text}
               {r.importance !== "unspecified" && <span className={`imp ${r.importance}`}>{r.importance}</span>}
               {r.credential && <span className="imp credential">credential</span>}
             </p>
