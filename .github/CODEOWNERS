@@ -72,6 +72,7 @@
 /src/resumematch/ingest/validate.py           @ishangupta4
 /src/resumematch/preprocess/resume_sections.py  @ishangupta4
 /src/resumematch/preprocess/query_correction.py  @ishangupta4
+/src/resumematch/preprocess/text_normalize.py  @ishangupta4
 /src/resumematch/generation/compare.py        @ishangupta4
 /src/resumematch/chat/                        @ishangupta4
 /src/resumematch/api/                         @ishangupta4
@@ -90,6 +91,9 @@
 /tests/test_resume_fixtures.py                @ishangupta4
 /tests/test_resume_sections.py                @ishangupta4
 /tests/test_query_correction.py               @ishangupta4
+/tests/test_text_normalize.py                 @ishangupta4
+/tests/fixtures/pdf_artifacts.pdf             @ishangupta4
+/tests/fixtures/pdf_artifacts.tex             @ishangupta4
 /web/                                         @ishangupta4
 /Dockerfile                                   @ishangupta4
 /docker-compose.local.yml                     @ishangupta4
