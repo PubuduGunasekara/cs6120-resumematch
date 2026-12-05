@@ -392,6 +392,8 @@ mark.active { background: #FFE7A8; box-shadow: inset 0 -2px 0 #E9B949; }
 }
 .letter p { margin: 0 0 14px; }
 .letter p:last-child { margin-bottom: 0; }
+.letter-head { margin-bottom: 18px; color: var(--text-2); }
+.letter-head.named p:first-child span:first-child { font-weight: 600; color: var(--text); }
 .letter .cited { text-decoration: underline; text-decoration-color: var(--brand-100); text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .prep-group { margin-top: 14px; }
 .prep-group .label { margin: 10px 0 2px; font-size: 12px; font-weight: 700; color: var(--brand-600); text-transform: uppercase; letter-spacing: .06em; }

@@ -8,11 +8,21 @@ export type Bullets = {
   shown: { original: string; text: string; requirement: string }[];
   rejected: { original: string; text: string; issue: string }[];
 };
+// Built from the resume and the posting by code (tailor.letter_header), never by the model.
+export type LetterHeader = { name: string | null; contact: string | null; date_text: string; company: string | null; role: string };
 export type Letter = {
   kind: "letter"; message: string | null; left_out: number;
   paragraphs: { text: string; resume_quote: string | null; requirement: string | null }[][];
   rejected: { text: string; issue: string }[];
+  header: LetterHeader | null;
 };
+
+/** The header as blocks of lines: sender, date, recipient. Empty fields are left out. */
+export function headerBlocks(h: LetterHeader | null): string[][] {
+  if (!h) return [];
+  const blocks = [[h.name, h.contact], [h.date_text], [h.company, `Re: ${h.role}`]];
+  return blocks.map((b) => b.filter((line): line is string => !!line)).filter((b) => b.length);
+}
 
 type PrepItem = { requirement: string; status: string; question: string; hint: string; generated: boolean; issue: string | null };
 export type Interview = { kind: "interview"; message: string | null; items: PrepItem[]; general: PrepItem[]; templates: number };
@@ -90,10 +100,16 @@ export function BulletsView({ data }: { data: Bullets }) {
 
 export function LetterView({ data }: { data: Letter }) {
   if (data.message) return <p className="small muted">{data.message}</p>;
-  const plain = data.paragraphs.map((p) => p.map((s) => s.text).join(" ")).join("\n\n");
+  const head = headerBlocks(data.header);
+  const plain = [...head.map((b) => b.join("\n")), ...data.paragraphs.map((p) => p.map((s) => s.text).join(" "))].join("\n\n");
   return (
     <div className="tailor-out">
       <div className="letter">
+        {head.length > 0 && (
+          <div className={data.header?.name ? "letter-head named" : "letter-head"}>
+            {head.map((b, i) => <p key={i}>{b.map((line, j) => <span key={j}>{line}<br /></span>)}</p>)}
+          </div>
+        )}
         {data.paragraphs.map((p, i) => (
           <p key={i}>
             {p.map((s, j) => (
@@ -108,8 +124,9 @@ export function LetterView({ data }: { data: Letter }) {
       </div>
       <p className="small"><CopyButton text={plain} label="Copy the letter" /></p>
       <p className="small muted">
-        Underlined sentences come from your resume (hover to see the line). This is a draft to edit: tools, names
-        and numbers were checked against your resume, ordinary phrasing was not.
+        Underlined sentences come from your resume (hover to see the line). The name, contact line, company and
+        role at the top are copied from your resume and the posting, not written by the model. This is a draft to
+        edit: tools, names and numbers were checked against your resume, ordinary phrasing was not.
         {data.left_out > 0 && ` ${data.left_out} repeated or extra general ${data.left_out === 1 ? "sentence was" : "sentences were"} left out.`}
       </p>
       {data.rejected.length > 0 && (
