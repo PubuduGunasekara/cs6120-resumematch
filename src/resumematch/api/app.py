@@ -141,6 +141,7 @@ def report_to_json(result: PipelineResult, total_postings: int | None = None) ->
             "highlight": highlight_spans(result.resume_text, quotes),
         })
     analysis = report.analysis
+    titles = {p.get("job_id"): p.get("title") for p in result.retrieved}
     return {
         "headline": report.headline, "summary": report.summary, "total_postings": total_postings,
         "best_job_id": report.best.job_id if report.best else None,
@@ -153,7 +154,10 @@ def report_to_json(result: PipelineResult, total_postings: int | None = None) ->
             "retrieved": [{"title": p["title"], "company": p.get("company_name"),
                            "matched_sections": p.get("matched_sections", [])} for p in result.retrieved],
             "corrections": [{"original": c.original_token, "corrected": c.corrected_token} for c in result.corrections],
-            "rejected": [{"requirement": c.requirement, "claimed_as": c.claimed_as, "issue": c.issue}
+            # Every claim the checks removed, with the posting it cited, so the
+            # site can show them under that posting instead of dropping them.
+            "rejected": [{"requirement": c.requirement, "claimed_as": c.claimed_as, "issue": c.issue,
+                          "job_id": c.job_id, "title": titles.get(c.job_id)}
                          for c in (analysis.unverified if analysis else [])],
             "attempts": analysis.attempts if analysis else 0,
         },

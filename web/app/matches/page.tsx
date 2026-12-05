@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
-import { Checklist, Facts, FitRing, NeedsReport } from "@/components/ReportParts";
+import { Checklist, Facts, FitRing, NeedsReport, RemovedClaims } from "@/components/ReportParts";
 import RoleGate from "@/components/RoleGate";
 import type { Job } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
@@ -54,6 +54,7 @@ function MatchesView() {
           </div>
           <h2 className="section-title">Requirements</h2>
           <Checklist job={selected} />
+          <RemovedClaims claims={(report.how?.rejected ?? []).filter((c) => c.job_id === selected.job_id)} />
         </section>
       )}
     </div>

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import * as I from "@/components/Icons";
-import type { Job, Requirement } from "@/lib/types";
+import type { Job, RemovedClaim, Requirement } from "@/lib/types";
 
 export const STATUS_LABEL: Record<Requirement["status"], string> = { shown: "Shown", partly: "Partly shown", not_found: "Not found" };
 
@@ -87,6 +87,25 @@ export function Checklist({ job }: { job: Job }) {
         </a>
       )}
     </div>
+  );
+}
+
+/** What the model proposed for a posting that the checks left out, with each reason. */
+export function RemovedClaims({ claims }: { claims: RemovedClaim[] }) {
+  if (claims.length === 0) return null;
+  return (
+    <details className="how">
+      <summary>{claims.length} {claims.length === 1 ? "claim" : "claims"} the checks removed</summary>
+      <p className="small muted">The model proposed these for this posting. Code checked each against your resume and the posting, and left them out for the reason shown.</p>
+      <ul>
+        {claims.map((c, i) => (
+          <li key={i}>
+            {c.claimed_as === "matched" ? "Claimed shown" : "Claimed not found"}: {c.requirement}{" "}
+            <span className="muted">({c.issue})</span>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
