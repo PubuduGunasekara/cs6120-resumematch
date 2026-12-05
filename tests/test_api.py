@@ -250,6 +250,17 @@ def test_tailor_letter_cites_evidence_and_passes_it_on(monkeypatch):
     assert body["paragraphs"][1] == [{"text": "I hold ACLS.", "resume_quote": "ACLS, BLS", "requirement": "ACLS"}]
 
 
+def test_tailor_letter_returns_the_header_built_in_code(monkeypatch):
+    from resumematch.generation.tailor import LetterHeader, TailorResult
+    _fake_tailor_store(monkeypatch, [{"text": "ACLS required.", "title": "RN ICU", "company_name": "Acme", "section": "description"}])
+    header = LetterHeader("Maria Delgado", "maria@example.com", "December 5, 2026", "Acme", "RN ICU")
+    monkeypatch.setattr(api.tailor, "draft_letter", lambda *a: TailorResult("letter", header=header))
+    body = TestClient(api.app).post("/api/tailor", json={"kind": "letter", "job_id": "7", "resume_text": RESUME}).json()
+    assert body["header"] == {"name": "Maria Delgado", "contact": "maria@example.com", "date_text": "December 5, 2026",
+                              "company": "Acme", "role": "RN ICU"}
+    assert body["message"].startswith("Nothing on this resume")
+
+
 def test_tailor_refuses_bad_requests(monkeypatch):
     _fake_tailor_store(monkeypatch, [])
     c = TestClient(api.app)

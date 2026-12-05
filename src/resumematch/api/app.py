@@ -413,6 +413,7 @@ def tailor_to_json(result: tailor.TailorResult) -> dict:
         "paragraphs": [[cited(s) for s in para] for para in paragraphs],
         "rejected": [{"text": s.text, "issue": s.issue} for s in result.sentences if s.issue],
         "left_out": left_out,
+        "header": asdict(result.header) if result.header else None,
     }
 
 
