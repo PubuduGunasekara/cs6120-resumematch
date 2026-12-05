@@ -71,13 +71,20 @@ def hardware() -> dict:
                   if line.startswith("MemTotal"))
         ram = kb / 2**20
         cpu = f"{cpu}, {os.cpu_count()} CPUs"
+    gpu = None
+    try:  # NVIDIA GPU, if any: "Tesla T4, 580.178.04, 15360 MiB"
+        out = subprocess.run(["nvidia-smi", "--query-gpu=name,driver_version,memory.total",
+                              "--format=csv,noheader"], capture_output=True, text=True, timeout=5)
+        gpu = out.stdout.strip().splitlines()[0] if out.returncode == 0 and out.stdout.strip() else None
+    except (OSError, subprocess.SubprocessError):
+        gpu = None
     host = os.environ.get("OLLAMA_HOST", "http://localhost:11434")
     try:
         ollama = requests.get(f"{host}/api/version", timeout=2).json().get("version")
     except requests.RequestException:
         ollama = None
     return {"cpu": cpu, "ram_gb": round(ram, 1) if ram else None, "os": f"{platform.system()} {platform.release()}",
-            "python": platform.python_version(), "ollama": ollama, "ollama_host": host}
+            "python": platform.python_version(), "gpu": gpu, "ollama": ollama, "ollama_host": host}
 
 
 def retrieve(path: Path, cfg: dict, vocab: dict | None, embedder: Embedder,
@@ -180,8 +187,8 @@ def main():
     store = VectorStore(persist_dir=resolve_persist_dir(cfg))
     client = OllamaClient()
     hw = hardware()
-    print(f"Hardware: {hw['cpu']}, {hw['ram_gb']} GB RAM, {hw['os']}, Python {hw['python']}, "
-          f"Ollama {hw['ollama']} at {hw['ollama_host']}, model {client.model}")
+    print(f"Hardware: {hw['cpu']}, {hw['ram_gb']} GB RAM, GPU {hw['gpu'] or 'none detected'}, {hw['os']}, "
+          f"Python {hw['python']}, Ollama {hw['ollama']} at {hw['ollama_host']}, model {client.model}")
     print(f"Index: {store.count():,} chunks. Modes: {', '.join(args.modes)}. "
           f"Rounds per resume: {args.runs} (after 1 warm-up). Times in seconds.\n")
 

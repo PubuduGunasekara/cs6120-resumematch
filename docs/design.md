@@ -67,7 +67,7 @@ repo during the evaluation and latency phases.
 | `llama3.2:3b` | `llama3.1:8b` | Smaller and faster; the 8B model can be compared on the GPU | To measure |
 | JSON-schema constrained decoding | Text format with a format reminder and retry | Output always parses, so no retries for format | To measure |
 | At most 2 postings per company | No cap | One employer or staffing agency can otherwise fill most of the top results | To measure |
-| One pooled model call | One call per posting | Fewer calls, and requirements are compared across postings in one pass | To measure |
+| One pooled model call | One call per posting | Fewer calls, and requirements are compared across postings in one pass | Measured (Results): pooled is faster on the M4 and on a T4 with default Ollama; parallel calls per posting are faster on the T4 with `OLLAMA_NUM_PARALLEL=5` |
 | Tiers from retrieval rank plus a credential gate | Share of requirements met | A share rule can call a close posting "not a match" when the model found few requirements | Design choice |
 | Upload check on structure | Similarity to postings | Cover letters and job postings are made of job language and look similar to postings | Design choice |
 | Benefits filtered in code | A prompt instruction | Code is deterministic and testable | Design choice |
@@ -178,6 +178,21 @@ and date.
 
 | What | Result | Hardware | Sample | Date | Source |
 |---|---|---|---|---|---|
+| Latency per resume, Apple M4 | Medians: batched 20.5 s, per-posting 29.5 s, parallel 28.3 s. Claims kept: 13, 15, 15. 0 of 165 model calls failed | Apple M4, 16 GB RAM, Ollama 0.40.19 | 5 resumes (01, 04, 12, accountant, nurse) x 3 rounds after 1 warm-up; 2,000-posting index (3,925 chunks); llama3.2:3b | 2026-12-05 | `eval/runs/latency-m4.csv` (`scripts/benchmark.py --modes batched per-posting parallel --runs 3 --csv`) |
+| Latency per resume, T4, default Ollama | Medians: batched 13.2 s, per-posting 19.3 s, parallel 19.5 s. Claims kept: 12, 14, 15. 0 of 165 model calls failed | GCP n1-standard-4, Tesla T4 15 GB (driver 580.178.04), Ollama 0.40.21 | 5 resumes (01, 04, 12, accountant, nurse) x 3 rounds after 1 warm-up; 2,000-posting index (3,925 chunks); llama3.2:3b | 2026-12-05 | `eval/runs/latency-t4.csv`, `eval/runs/latency-t4-gpu.txt` |
+| Latency per resume, T4, `OLLAMA_NUM_PARALLEL=5` | Medians: batched 12.3 s, parallel 9.0 s. Claims kept: 11, 14. 0 of 90 model calls failed | Same VM, Ollama server set to 5 parallel requests | 5 resumes (01, 04, 12, accountant, nurse) x 3 rounds after 1 warm-up; 2,000-posting index (3,925 chunks); llama3.2:3b; per-posting not run | 2026-12-05 | `eval/runs/latency-t4-par5.csv` (`--modes batched parallel`) |
+| Verified claims per second (median of each run's kept claims / total time) | M4 batched 0.60. T4 default batched 0.91. T4 with 5 slots: batched 0.96, parallel 1.65 | As above | As above | 2026-12-05 | `scripts/plot_latency.py` summary table; `docs/figures/latency_by_mode.png` |
+| Time outside the model call | Retrieval stages (parse, typo correction, split, embed, search, excerpts) sum to 0.31 s on the M4 and 0.12 s on the T4 (medians) | As above | As above | 2026-12-05 | `scripts/benchmark.py` output, retrieval stages line |
+| GPU load during parallel generation, 5 slots | 96% utilization, 64 of 70 W, 7.2 of 15.4 GB memory (Ollama 6.9 GB) | Tesla T4 | One `nvidia-smi` reading during the run | 2026-12-05 | `nvidia-smi` |
+
+Notes on the latency runs. Retrieval runs once per round and the same excerpts go to every mode,
+so modes differ only in how the model is called. per-posting and parallel ask each call for up to
+3 items per list (12 items split over 5 postings, rounded up), an output budget of 30 claims
+against 24 for batched. With that larger budget, parallel with 5 slots still finished first. With
+the default server, parallel and per-posting took the same time, which shows the requests ran one
+after another. All runs are one user at a time; several users would share the same slots. The
+order of the modes rotates each round. `docs/figures/latency_vs_claims.png` plots generation time
+against claims proposed for every run.
 
 ## Open issues
 
