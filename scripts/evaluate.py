@@ -170,19 +170,21 @@ def score_retrieval(run_file: Path, k_precision: int = 5, k_ndcg: int = 10) -> N
             skipped.append(resume)
             continue
         grades = [grade[(resume, job)] for job in jobs]
-        scored.append((resume, precision_at_k(grades, k_precision), ndcg_at_k(grades, pool[resume], k_ndcg)))
+        scored.append((resume, precision_at_k(grades, k_precision), precision_at_k(grades, k_precision, threshold=2),
+                       ndcg_at_k(grades, pool[resume], k_ndcg)))
 
     if skipped:
         print(f"\nNot scored, top {k_ndcg} not fully graded in {LABELS}: {', '.join(skipped)}")
     if not scored:
         print("No resume is fully graded yet.")
         return
-    print(f"\n{'resume':45} P@{k_precision}   nDCG@{k_ndcg}")
-    for resume, p, n in scored:
-        print(f"{resume:45} {p:.2f}   {n:.3f}")
-    print(f"{'mean over ' + str(len(scored)) + ' resumes':45} {mean(p for _, p, _ in scored):.2f}   "
-          f"{mean(n for _, _, n in scored):.3f}")
-    print(f"(relevant = grade 1 or 2 for P@{k_precision}; nDCG ideal order from all graded postings per resume)")
+    print(f"\n{'resume':45} P@{k_precision}   P@{k_precision}=2 nDCG@{k_ndcg}")
+    for resume, p, strict, n in scored:
+        print(f"{resume:45} {p:.2f}   {strict:.2f}   {n:.3f}")
+    print(f"{'mean over ' + str(len(scored)) + ' resumes':45} {mean(s[1] for s in scored):.2f}   "
+          f"{mean(s[2] for s in scored):.2f}   {mean(s[3] for s in scored):.3f}")
+    print(f"(P@{k_precision}: grade 1 or 2 counts as relevant; P@{k_precision}=2: grade 2 only; "
+          "nDCG ideal order from all graded postings per resume)")
 
 
 def cmd_claims(args) -> None:
