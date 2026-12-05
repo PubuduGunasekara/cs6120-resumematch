@@ -10,8 +10,9 @@ partly shown or not found, with the resume sentence that supports each one. The 
 proposes; code checks every claim against the resume and the cited posting, and only claims that
 pass are shown.
 
-> Status: Phase 0 (setup). This README is a stub. Measured results will be added as we produce
-> them; see [CONTRIBUTING.md](CONTRIBUTING.md) for the plan.
+> Status: the features below work end to end on a local machine. Evaluation is in progress: claim
+> precision has not been measured yet, and retrieval is graded for 7 of the 20 test resumes. See
+> [CONTRIBUTING.md](CONTRIBUTING.md) for the plan.
 
 ## Features
 
@@ -23,6 +24,19 @@ pass are shown.
 - A chat assistant whose answers cite the report
 - Recruiter blind ranking of several resumes against one job
 - Sign-in with four roles: job seeker, career advisor, recruiter, admin
+
+## Results so far
+
+From the Results table in [docs/design.md](docs/design.md#results), which gives the hardware, sample,
+date and command for each.
+
+| What | Result | Sample |
+|---|---|---|
+| Retrieval precision@5 (grade 1 or 2) | 0.94 mean | 7 test resumes (08 to 14), full index |
+| Retrieval nDCG@10 | 0.909 mean | same |
+| Time per resume, one batched model call | median 20.5 s on an Apple M4, 13.2 s on a GCP T4 | 5 resumes x 3 rounds, 2,000-posting index |
+| Time per resume, 5 parallel calls on the T4 (`OLLAMA_NUM_PARALLEL=5`) | median 9.0 s | same |
+| Claim precision before and after the checks | not measured | |
 
 ## Stack
 
