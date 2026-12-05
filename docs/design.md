@@ -118,7 +118,12 @@ posting and technical words from the resume, the job title or the company (posti
 sentences that don't talk about experience); a sentence citing evidence must mention it. The
 browser sends the resume text and the posting's verified matches back with the request, since
 nothing is stored on the server, and the matches are checked again. Code arranges the letter
-(opening, cited body, close) rather than the model.
+(opening, cited body, close) rather than the model. The header (name and contact line from the
+resume's first lines, date, company, role without hiring terms such as "(W2 Only)"), the greeting
+and the sign-off are also written by code (`tailor.letter_header`). `/api/letter-pdf`
+(`frontend/letter_pdf.py`, fpdf2) typesets the letter the page shows as a US Letter PDF; it takes
+the text back from the browser and generates nothing. The PDF core fonts cover Latin-1 only, so
+characters outside it (a name in another script) print as "?".
 
 Interview prep (`generation/interview.py`, `/api/interview`) takes the posting's requirements from
 the report the browser has, recomputes each status against the resume text, and asks the model for
