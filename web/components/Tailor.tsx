@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { handleSignedOut } from "@/lib/session";
+import { readError } from "@/lib/workspace";
 
 // Mirrors resumematch.api.app.tailor_to_json.
 export type Bullets = {
@@ -76,6 +78,40 @@ function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) 
   );
 }
 
+/** Asks the API to typeset the letter shown on the page and saves the file it returns. */
+function DownloadLetter({ header, paragraphs }: { header: LetterHeader | null; paragraphs: string[] }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function download() {
+    setBusy(true); setError(null);
+    try {
+      const res = await fetch("/api/letter-pdf", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ header, paragraphs }),
+      });
+      if (handleSignedOut(res)) return;
+      if (!res.ok) { setError((await readError(res)).message); return; }
+      const name = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") || "")?.[1] || "cover-letter.pdf";
+      const url = URL.createObjectURL(await res.blob());
+      const a = document.createElement("a");
+      a.href = url; a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      setError("Couldn't reach the API. Is it running on port 8000?");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <button type="button" className="link-button" onClick={download} disabled={busy}>
+        {busy ? "Preparing the PDF" : "Download as PDF"}
+      </button>
+      {error && <span className="muted"> {error}</span>}
+    </>
+  );
+}
+
 export function BulletsView({ data }: { data: Bullets }) {
   if (data.message) return <p className="small muted">{data.message}</p>;
   return (
@@ -101,7 +137,8 @@ export function BulletsView({ data }: { data: Bullets }) {
 export function LetterView({ data }: { data: Letter }) {
   if (data.message) return <p className="small muted">{data.message}</p>;
   const head = headerBlocks(data.header);
-  const plain = [...head.map((b) => b.join("\n")), ...data.paragraphs.map((p) => p.map((s) => s.text).join(" "))].join("\n\n");
+  const body = data.paragraphs.map((p) => p.map((s) => s.text).join(" "));
+  const plain = [...head.map((b) => b.join("\n")), ...body].join("\n\n");
   return (
     <div className="tailor-out">
       <div className="letter">
@@ -122,7 +159,9 @@ export function LetterView({ data }: { data: Letter }) {
           </p>
         ))}
       </div>
-      <p className="small"><CopyButton text={plain} label="Copy the letter" /></p>
+      <p className="small letter-actions">
+        <CopyButton text={plain} label="Copy the letter" /> <DownloadLetter header={data.header} paragraphs={body} />
+      </p>
       <p className="small muted">
         Underlined sentences come from your resume (hover to see the line). The name, contact line, company and
         role at the top are copied from your resume and the posting, not written by the model. This is a draft to
