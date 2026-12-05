@@ -261,6 +261,23 @@ def test_tailor_letter_returns_the_header_built_in_code(monkeypatch):
     assert body["message"].startswith("Nothing on this resume")
 
 
+def test_letter_pdf_returns_the_letter_as_a_download():
+    header = {"name": "Maria Delgado", "contact": "maria@example.com", "date_text": "December 5, 2026",
+              "company": "Southcoast Health", "role": "RN ICU"}
+    r = TestClient(api.app).post("/api/letter-pdf", json={"header": header, "paragraphs": ["I hold ACLS.", " "]})
+    assert r.status_code == 200 and r.headers["content-type"] == "application/pdf"
+    assert r.headers["content-disposition"] == 'attachment; filename="cover-letter-southcoast-health.pdf"'
+    assert r.content.startswith(b"%PDF-")
+
+
+def test_letter_pdf_refuses_an_empty_or_oversized_letter():
+    c = TestClient(api.app)
+    r = c.post("/api/letter-pdf", json={"paragraphs": [" "]})
+    assert r.status_code == 400 and r.json()["detail"]["code"] == "no_letter"
+    r = c.post("/api/letter-pdf", json={"paragraphs": ["word " * 3000]})
+    assert r.status_code == 400 and r.json()["detail"]["code"] == "letter_too_long"
+
+
 def test_tailor_refuses_bad_requests(monkeypatch):
     _fake_tailor_store(monkeypatch, [])
     c = TestClient(api.app)

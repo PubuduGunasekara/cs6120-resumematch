@@ -13,6 +13,8 @@ Endpoints:
                            form "allow_unusual" (bool: "Check it anyway" after a soft warning)
     POST /api/tailor       JSON {"kind": "bullets"|"letter", "job_id", "resume_text", "evidence"}:
                            resume bullet rewrites or a cover letter for one posting, checked in code
+    POST /api/letter-pdf   JSON {"header", "paragraphs"}: the cover letter the page shows, as a
+                           PDF file to download (no model; nothing stored)
     POST /api/interview    JSON {"job_id", "resume_text", "requirements"}: likely questions for one
                            posting, each with what on the resume to draw on
     POST /api/compare      multipart "file" (revised resume), form "old_resume_text" and "jobs"
@@ -65,6 +67,7 @@ from pydantic import BaseModel
 from resumematch.api import auth
 from resumematch.chat import ask
 from resumematch.chat import assistant as assistant_router
+from resumematch.frontend import letter_pdf
 from resumematch.frontend.render import highlight_spans
 from resumematch.generation import compare as version_compare
 from resumematch.generation import interview, tailor
@@ -456,6 +459,37 @@ def tailor_endpoint(body: TailorBody, _user: auth.User = Depends(RESUME_CHECK_RO
         raise _error(500, "internal", "Something went wrong. Try again.") from None
     finally:
         _busy.release()
+
+
+class LetterHeaderItem(BaseModel):
+    name: str | None = None
+    contact: str | None = None
+    date_text: str
+    company: str | None = None
+    role: str
+
+
+class LetterPdfBody(BaseModel):
+    header: LetterHeaderItem | None = None
+    paragraphs: list[str]
+
+
+MAX_LETTER_CHARS = 12_000
+
+
+@app.post("/api/letter-pdf")
+def letter_pdf_endpoint(body: LetterPdfBody, _user: auth.User = Depends(RESUME_CHECK_ROLES)) -> Response:
+    """The letter as the page shows it, typeset as a PDF. The text comes from the
+    browser, which got it from /api/tailor; nothing is generated or stored here."""
+    paragraphs = [p.strip() for p in body.paragraphs if p.strip()]
+    header = letter_pdf.LetterHeader(**body.header.model_dump()) if body.header else None
+    size = sum(map(len, paragraphs)) + sum(len(line) for b in letter_pdf.header_blocks(header) for line in b)
+    if not paragraphs:
+        raise _error(400, "no_letter", "Draft the letter first, then download it.")
+    if size > MAX_LETTER_CHARS:
+        raise _error(400, "letter_too_long", "This letter is too long to download. Draft it again.")
+    return Response(letter_pdf.letter_pdf(header, paragraphs), media_type="application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="{letter_pdf.file_name(header)}"'})
 
 
 class ReportRequirementItem(BaseModel):
