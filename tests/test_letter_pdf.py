@@ -6,6 +6,7 @@ from pypdf import PdfReader
 
 from resumematch.frontend.letter_pdf import (
     LetterHeader,
+    body_blocks,
     file_name,
     header_blocks,
     latin1,
@@ -24,8 +25,26 @@ def test_pdf_holds_the_header_and_every_paragraph():
     pdf = letter_pdf(HEADER, ["I am applying for the RN ICU role.", "I hold ACLS and BLS."])
     assert pdf.startswith(b"%PDF-")
     (text,) = _pages(pdf)
-    for part in ("Maria Delgado", "December 5, 2026", "Southcoast Health", "Re: RN ICU", "I hold ACLS and BLS."):
+    for part in ("Maria Delgado", "December 5, 2026", "Southcoast Health", "Re: RN ICU", "Dear Hiring Manager,",
+                 "I hold ACLS and BLS.", "Sincerely,"):
         assert part in text
+
+
+def test_greeting_and_sign_off_are_added_once():
+    assert body_blocks(HEADER, ["I am applying.", " "]) == [
+        ["Dear Hiring Manager,"], ["I am applying."], ["Sincerely,", "Maria Delgado"]]
+    assert body_blocks(None, ["Dear Ms. Lee, I am applying."]) == [["Dear Ms. Lee, I am applying."], ["Sincerely,"]]
+    assert body_blocks(LetterHeader(None, None, "x", None, "y"), ["I am applying."])[-1] == ["Sincerely,"]
+    assert body_blocks(HEADER, []) == []
+
+
+def test_a_sign_off_the_model_wrote_is_replaced_by_the_one_from_the_resume():
+    # Seen in a run on resume 01: the closing paragraph ended with the model's own sign-off.
+    blocks = body_blocks(HEADER, ["I am applying.", "Thank you for considering my application. Sincerely, Daniela Marquez."])
+    assert blocks[-2:] == [["Thank you for considering my application."], ["Sincerely,", "Maria Delgado"]]
+    assert body_blocks(HEADER, ["I am applying.", "Best regards, Sam"])[-2:] == [["I am applying."], ["Sincerely,", "Maria Delgado"]]
+    # "regards" inside a sentence is not a sign-off.
+    assert body_blocks(HEADER, ["I am writing with regards to the role."])[1] == ["I am writing with regards to the role."]
 
 
 def test_header_blocks_leave_out_missing_fields():

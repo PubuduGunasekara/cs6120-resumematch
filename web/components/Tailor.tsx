@@ -19,6 +19,26 @@ export type Letter = {
   header: LetterHeader | null;
 };
 
+// The greeting and sign-off are added here and in frontend/letter_pdf.py (body_blocks).
+// A greeting the model wrote is kept; a sign-off it wrote at the end of the letter
+// ("Sincerely, Daniela Marquez.") is dropped, so the letter is signed once, with the
+// name taken from the resume.
+const HAS_GREETING = /^\s*(dear|to whom|hello)\b/i;
+const MODEL_SIGN_OFF = /^\s*(sincerely|best regards|kind regards|warm regards|regards|respectfully|yours truly|best)\s*,/i;
+type Sentence = Letter["paragraphs"][number][number];
+export function withoutSignOff(paragraphs: Sentence[][]): Sentence[][] {
+  const out = paragraphs.map((p) => [...p]);
+  const last = out[out.length - 1];
+  while (last?.length && MODEL_SIGN_OFF.test(last[last.length - 1].text)) last.pop();
+  return out.filter((p) => p.length);
+}
+export function greeting(body: string[]): string | null {
+  return body.length && !HAS_GREETING.test(body[0]) ? "Dear Hiring Manager," : null;
+}
+export function signOff(body: string[], h: LetterHeader | null): string[] {
+  return body.length ? ["Sincerely,", ...(h?.name ? [h.name] : [])] : [];
+}
+
 /** The header as blocks of lines: sender, date, recipient. Empty fields are left out. */
 export function headerBlocks(h: LetterHeader | null): string[][] {
   if (!h) return [];
@@ -137,8 +157,12 @@ export function BulletsView({ data }: { data: Bullets }) {
 export function LetterView({ data }: { data: Letter }) {
   if (data.message) return <p className="small muted">{data.message}</p>;
   const head = headerBlocks(data.header);
-  const body = data.paragraphs.map((p) => p.map((s) => s.text).join(" "));
-  const plain = [...head.map((b) => b.join("\n")), ...body].join("\n\n");
+  const paragraphs = withoutSignOff(data.paragraphs);
+  const body = paragraphs.map((p) => p.map((s) => s.text).join(" "));
+  const hello = greeting(body);
+  const bye = signOff(body, data.header);
+  const plain = [...head.map((b) => b.join("\n")), ...(hello ? [hello] : []), ...body, ...(bye.length ? [bye.join("\n")] : [])]
+    .join("\n\n");
   return (
     <div className="tailor-out">
       <div className="letter">
@@ -147,7 +171,8 @@ export function LetterView({ data }: { data: Letter }) {
             {head.map((b, i) => <p key={i}>{b.map((line, j) => <span key={j}>{line}<br /></span>)}</p>)}
           </div>
         )}
-        {data.paragraphs.map((p, i) => (
+        {hello && <p>{hello}</p>}
+        {paragraphs.map((p, i) => (
           <p key={i}>
             {p.map((s, j) => (
               <span key={j}>
@@ -158,13 +183,15 @@ export function LetterView({ data }: { data: Letter }) {
             ))}
           </p>
         ))}
+        {bye.length > 0 && <p>{bye.map((line, i) => <span key={i}>{line}<br /></span>)}</p>}
       </div>
       <p className="small letter-actions">
         <CopyButton text={plain} label="Copy the letter" /> <DownloadLetter header={data.header} paragraphs={body} />
       </p>
       <p className="small muted">
         Underlined sentences come from your resume (hover to see the line). The name, contact line, company and
-        role at the top are copied from your resume and the posting, not written by the model. This is a draft to
+        role at the top, the greeting and the sign-off are filled in from your resume and the posting, not
+        written by the model. This is a draft to
         edit: tools, names and numbers were checked against your resume, ordinary phrasing was not.
         {data.left_out > 0 && ` ${data.left_out} repeated or extra general ${data.left_out === 1 ? "sentence was" : "sentences were"} left out.`}
       </p>

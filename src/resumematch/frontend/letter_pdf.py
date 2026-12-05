@@ -25,6 +25,17 @@ PARAGRAPH_GAP_MM = 3.5
 # script) becomes "?" so the download never fails.
 _EXTRA = str.maketrans({"\u2022": "-", "\u2026": "...", "\u2122": "(TM)"})
 
+# The greeting and sign-off are added here (and in web/components/Tailor.tsx).
+# A greeting the model wrote is kept. A sign-off it wrote at the end of the
+# last paragraph ("Sincerely, Daniela Marquez.") is cut, so the letter is
+# signed once, with the name taken from the resume.
+GREETING = "Dear Hiring Manager,"
+SIGN_OFF = "Sincerely,"
+_HAS_GREETING = re.compile(r"^\s*(dear|to whom|hello)\b", re.IGNORECASE)
+_MODEL_SIGN_OFF = re.compile(
+    r"(?:^|(?<=[.!?]))\s*(?:sincerely|best regards|kind regards|warm regards|regards|respectfully|yours truly|best)"
+    r"\s*,[^.!?]*[.!?]?\s*$", re.IGNORECASE)
+
 
 @dataclass
 class LetterHeader:
@@ -49,6 +60,20 @@ def header_blocks(header: LetterHeader | None) -> list[list[str]]:
     blocks = [[header.name, header.contact], [header.date_text],
               [header.company, f"Re: {header.role}" if header.role else None]]
     return [[line for line in block if line] for block in blocks if any(block)]
+
+
+def body_blocks(header: LetterHeader | None, paragraphs: list[str]) -> list[list[str]]:
+    """Greeting, the paragraphs, then the sign-off with the name under it."""
+    paragraphs = [p.strip() for p in paragraphs if p.strip()]
+    if paragraphs:
+        paragraphs[-1] = _MODEL_SIGN_OFF.sub("", paragraphs[-1]).strip()
+    blocks = [[p] for p in paragraphs if p]
+    if not blocks:
+        return []
+    if not _HAS_GREETING.match(blocks[0][0]):
+        blocks.insert(0, [GREETING])
+    blocks.append([SIGN_OFF] + ([header.name] if header and header.name else []))
+    return blocks
 
 
 def file_name(header: LetterHeader | None) -> str:
@@ -77,9 +102,8 @@ def letter_pdf(header: LetterHeader | None, paragraphs: list[str]) -> bytes:
         pdf.ln(LINE_MM)
 
     pdf.set_font("Helvetica", "", BODY_PT)
-    for text in paragraphs:
-        text = latin1(text)
-        if text:
-            pdf.multi_cell(0, LINE_MM, text, align="L", new_x="LMARGIN", new_y="NEXT")
-            pdf.ln(PARAGRAPH_GAP_MM)
+    for block in body_blocks(header, paragraphs):
+        for line in block:
+            pdf.multi_cell(0, LINE_MM, latin1(line), align="L", new_x="LMARGIN", new_y="NEXT")
+        pdf.ln(PARAGRAPH_GAP_MM)
     return bytes(pdf.output())
