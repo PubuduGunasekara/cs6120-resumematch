@@ -109,30 +109,61 @@ _HEADING_REQUIRED = re.compile(r"\b(required|requirements|qualifications|must ha
                                re.IGNORECASE)
 
 
-def _section_importance(requirement: str, job_text: str) -> str:
-    """The cue of the heading above the line that matches the requirement best:
-    "Preferred qualifications:" then "- Kubernetes". Best, not first: the title
-    line "Senior Backend Engineer (Java)" also mentions Java."""
-    terms = key_terms(requirement)
-    heading, best, best_n = "unspecified", "unspecified", 0
+# A label inside a line: "Requirements: 5+ years of Java." or, mid-paragraph,
+# "... payment services. Preferred: Redis." Up to 4 words before the colon,
+# at the start of the line or of a sentence. Ends at the colon, so "Skills:
+# Java" gives the label "Skills" and the text "Java".
+_INLINE_LABEL = re.compile(r"(?:^|(?<=[.!?;]\s))([A-Za-z][A-Za-z &/']{1,40}?):\s+")
+
+
+def _heading_of(label: str) -> str:
+    if _HEADING_PREFERRED.search(label):
+        return "preferred"
+    if _HEADING_REQUIRED.search(label):
+        return "required"
+    return "unspecified"
+
+
+def _segments(job_text: str) -> list[tuple[str, str]]:
+    """(importance of the heading it sits under, text) for every piece of the
+    job description. A heading is a whole line ("Preferred qualifications:",
+    "REQUIREMENTS") or a short label inside a line ("Requirements: Java ...")."""
+    heading, out = "unspecified", []
     for line in job_text.splitlines():
         stripped = line.strip()
         if not stripped:
             continue
-        # A heading ends with a colon, or is a short line of capital words only.
-        # Not title case ("- Kubernetes") and not "- AWS (EC2, S3, SQS)".
-        is_heading = len(stripped.split()) <= 6 and (
-            stripped.endswith(":") or bool(re.fullmatch(r"[A-Z][A-Z &/]{3,}", stripped)))
-        if is_heading:
-            if _HEADING_PREFERRED.search(stripped):
-                heading = "preferred"
-            elif _HEADING_REQUIRED.search(stripped):
-                heading = "required"
-            else:
-                heading = "unspecified"
+        # A whole-line heading ends with a colon, or is a short line of capital
+        # words only. Not title case ("- Kubernetes") and not "- AWS (EC2, S3, SQS)".
+        if len(stripped.split()) <= 6 and (
+                stripped.endswith(":") or bool(re.fullmatch(r"[A-Z][A-Z &/]{3,}", stripped))):
+            heading = _heading_of(stripped)
             continue
-        n = len(_found(terms, stripped)) if terms else 0
-        if n > best_n and _mentions(terms, stripped):
+        start = 0
+        for match in _INLINE_LABEL.finditer(stripped):
+            # Only a label with a cue starts a new section; "Location:" or
+            # "Skills:" inside a requirements section leaves it as it is.
+            label = _heading_of(match.group(1))
+            if len(match.group(1).split()) > 4 or label == "unspecified":
+                continue
+            if stripped[start:match.start()].strip():
+                out.append((heading, stripped[start:match.start()]))
+            heading = label
+            start = match.end()
+        if stripped[start:].strip():
+            out.append((heading, stripped[start:]))
+    return out
+
+
+def _section_importance(requirement: str, job_text: str) -> str:
+    """The cue of the heading above the text that matches the requirement best:
+    "Preferred qualifications:" then "- Kubernetes". Best, not first: the title
+    line "Senior Backend Engineer (Java)" also mentions Java."""
+    terms = key_terms(requirement)
+    best, best_n = "unspecified", 0
+    for heading, text in _segments(job_text):
+        n = len(_found(terms, text)) if terms else 0
+        if n > best_n and _mentions(terms, text):
             best, best_n = heading, n
     return best
 
