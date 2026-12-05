@@ -62,6 +62,13 @@ def test_role_questions_work_without_a_resume():
     assert r.kind == "role" and r.actions == [{"type": "role", "title": "data engineer"}]
 
 
+def test_recruiter_help_states_the_same_resume_limit_as_the_api():
+    from resumematch.chat import assistant
+    assert assistant.MAX_CANDIDATES == api.MAX_CANDIDATES
+    help_text = " ".join(route("hello", "recruiter", False, []).text)
+    assert f"up to {api.MAX_CANDIDATES} resumes" in help_text
+
+
 def test_recruiters_get_recruiter_help_and_no_resume_actions():
     r = route("hello", "recruiter", False, [])
     assert [a["href"] for a in r.actions] == ["/recruit", "/role"]
