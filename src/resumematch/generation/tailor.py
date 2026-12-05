@@ -24,6 +24,7 @@ is shown with its reason, never silently dropped.
 import json
 import re
 from dataclasses import dataclass, field
+from datetime import date
 
 from resumematch.generation.gap_analysis import (
     _FILLER,
@@ -35,6 +36,7 @@ from resumematch.generation.gap_analysis import (
 )
 from resumematch.generation.ollama_client import OllamaClient
 from resumematch.generation.text_clean import clean_generated
+from resumematch.preprocess.redact import EMAIL, PHONE
 from resumematch.preprocess.resume_sections import _is_heading
 
 MAX_BULLETS = 6
@@ -434,6 +436,75 @@ def parse_letter(raw: str, evidence: list[Evidence], resume_text: str, posting_t
     return out
 
 
+# --- Letter header -------------------------------------------------------------------
+
+@dataclass
+class LetterHeader:
+    """The top of the cover letter, taken from the resume and the posting by
+    code, never written by the model: a name or phone number the model
+    produced could be wrong, and nothing would check it."""
+    name: str | None        # first resume line, when it reads as a name
+    contact: str | None     # resume lines near the top with an email, phone or profile link
+    date_text: str          # "December 4, 2026"
+    company: str | None
+    role: str               # posting title without hiring terms ("(W2 Only)", "(5093)")
+
+
+HEADER_LINES = 8            # contact details are searched for in the resume's first lines
+_NAME_WORD = r"[^\W\d_](?:[^\W\d_]|[.'-])*"   # a letter, then letters or . ' - (O'Connell, Al-Sayed, José)
+_NAME_LINE = re.compile(rf"{_NAME_WORD}(?: {_NAME_WORD}){{1,3}}")
+# Section headings that would otherwise read as a two-word name ("Professional Summary").
+_NOT_A_NAME = set("""
+summary profile professional experience education skills objective resume curriculum vitae
+contact work history projects certifications technical
+""".split())
+_PROFILE_LINK = re.compile(r"\b(?:linkedin\.com|github\.com)/\S+", re.IGNORECASE)
+# Hiring terms in posting titles, as in the dataset: "AWS Cloud Architect (W2 Only)",
+# "System Administrator (Direct Hire, On-Site, W2 Only)", ", ref 5774M-10BR".
+_HIRING_TERMS = re.compile(
+    r"\b(w2|c2c|1099|corp|on.?site|remote|hybrid|contract|direct hire|only|locals?|f2f|day 1)\b", re.IGNORECASE)
+_PARENS = re.compile(r"\s*\(([^()]*)\)")
+_REF_TAIL = re.compile(r",?\s*\bref\b\s*[\w-]+\s*$", re.IGNORECASE)
+
+
+def _resume_name(lines: list[str]) -> str | None:
+    """The first line, if it has 2 to 4 name-like words and isn't a heading."""
+    if not lines:
+        return None
+    first = lines[0]
+    words = {w.lower().strip(".") for w in first.split()}
+    return first if _NAME_LINE.fullmatch(first) and not words & _NOT_A_NAME else None
+
+
+def _contact_line(lines: list[str]) -> str | None:
+    found = [ln for ln in lines[:HEADER_LINES]
+             if EMAIL.search(ln) or PHONE.search(ln) or _PROFILE_LINK.search(ln)]
+    return " | ".join(found) if found else None
+
+
+def clean_role(title: str) -> str:
+    """The posting title without hiring terms. A parenthesis is dropped only
+    if it holds a hiring term or no letters ("(5093)"); "(Information
+    Security)" stays."""
+    def drop(match: re.Match) -> str:
+        inner = match.group(1)
+        return "" if _HIRING_TERMS.search(inner) or not re.search(r"[A-Za-z]", inner) else match.group(0)
+    role = _REF_TAIL.sub("", _PARENS.sub(drop, title))
+    return " ".join(role.split()).strip(" -,") or title.strip()
+
+
+def letter_header(resume_text: str, title: str, company: str | None, today: date | None = None) -> LetterHeader:
+    lines = [ln.strip() for ln in resume_text.splitlines() if ln.strip()]
+    day = today or date.today()
+    return LetterHeader(
+        name=_resume_name(lines),
+        contact=_contact_line(lines),
+        date_text=f"{day:%B} {day.day}, {day.year}",
+        company=(company or "").strip() or None,
+        role=clean_role(title),
+    )
+
+
 # --- Running ------------------------------------------------------------------------
 
 @dataclass
@@ -443,6 +514,7 @@ class TailorResult:
     sentences: list[LetterSentence] = field(default_factory=list)
     evidence: list[Evidence] = field(default_factory=list)
     attempts: int = 1
+    header: LetterHeader | None = None          # letters only
 
 
 def _posting_block(requirement_text: str, max_words: int = 260) -> str:
@@ -475,17 +547,18 @@ def suggest_rewrites(resume_text: str, title: str, company: str | None, requirem
 
 
 def draft_letter(resume_text: str, title: str, company: str | None, requirement_text: str,
-                 evidence: list[Evidence], client: OllamaClient) -> TailorResult:
+                 evidence: list[Evidence], client: OllamaClient, today: date | None = None) -> TailorResult:
     """Evidence: the verified matches for this posting, then the resume's own
     bullets closest to it, so a posting with few verified matches still gets
     a letter built only from things the resume says."""
+    header = letter_header(resume_text, title, company, today)
     matches = verify_evidence(evidence, resume_text, requirement_text)
     quoted = {_normalize(e.resume_quote) for e in matches}
     lines = [Evidence("", b) for b in pick_bullets(resume_bullets(resume_text), requirement_text, limit=4)
              if not any(q in _normalize(b) for q in quoted)]
     evidence = (matches + lines)[:MAX_EVIDENCE]
     if not evidence:
-        return TailorResult("letter")
+        return TailorResult("letter", header=header)
     prompt = LETTER_PROMPT.format(
         title=title, company=f" at {company}" if company else "", posting=_posting_block(requirement_text),
         evidence="\n".join(f"[{i}] {e.requirement}: \"{e.resume_quote}\"" if e.requirement else f"[{i}] resume line: \"{e.resume_quote}\""
@@ -495,4 +568,4 @@ def draft_letter(resume_text: str, title: str, company: str | None, requirement_
                                     lambda raw: parse_letter(raw, evidence, resume_text, requirement_text,
                                                              f"{title} {company or ''}"),
                                     max_tokens=900)
-    return TailorResult("letter", sentences=sentences, evidence=evidence, attempts=attempts)
+    return TailorResult("letter", sentences=sentences, evidence=evidence, attempts=attempts, header=header)
