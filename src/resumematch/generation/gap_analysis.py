@@ -36,6 +36,7 @@ import re
 from dataclasses import dataclass, field
 
 from resumematch.generation.ollama_client import OllamaClient
+from resumematch.preprocess.text_normalize import normalize_extracted_text
 
 MAX_ITEMS = 8           # per list; enforced by the schema, not by asking
 MAX_TEXT_CHARS = 150    # per requirement/quote; stops runaway strings
@@ -147,16 +148,47 @@ def build_prompt(resume_text: str, retrieved_chunks: list[dict], cover_each: boo
 def _normalize(text: str) -> str:
     """Lowercase, punctuation -> spaces, whitespace collapsed. Keeps + and #
     (C++, C#). PDF line wraps become single spaces, so a phrase that
-    wraps across lines in the resume still matches."""
+    wraps across lines in the resume still matches.
+
+    First the same cleanup the resume gets when it is parsed
+    (normalize_extracted_text: NFKC for ligatures and full-width forms,
+    invisible characters removed, line-break hyphens joined), so the
+    posting text and the model's quotes are compared on the same terms
+    as the resume. Without it a ligature ("e\\ufb03cient") or a soft
+    hyphen ("Kuber\\u00adnetes") became a space here and split the word."""
+    text = normalize_extracted_text(text)
     return " ".join(re.sub(r"[^a-z0-9+#]+", " ", text.lower()).split())
 
 
+def _joined_run(needle: list[str], hay: list[str]) -> bool:
+    """True if the needle's words, joined, equal a run of whole words in
+    hay, joined. Word breaks inside the run may differ ("node js" and
+    "nodejs", "fine tuning" and "finetuning"), but the run must start and
+    end on a word break, so "java" never matches inside "javascript"."""
+    target = "".join(needle)
+    if not target:
+        return False
+    for i in range(len(hay)):
+        joined = ""
+        for word in hay[i:]:
+            joined += word
+            if joined == target:
+                return True
+            if not target.startswith(joined):
+                break
+    return False
+
+
 def evidence_in_resume(evidence: str, resume_text: str) -> bool:
-    """True if the quoted phrase occurs in the resume as whole words.
-    This proves the quote is REAL, not that it's relevant to the
-    requirement -- the UI shows the quote so a reader can judge that."""
+    """True if the quoted phrase occurs in the resume as whole words,
+    allowing a word written joined on one side and split on the other
+    (_joined_run). This proves the quote is REAL, not that it's relevant
+    to the requirement -- the UI shows the quote so a reader can judge that."""
     needle = _normalize(evidence)
-    return bool(needle) and f" {needle} " in f" {_normalize(resume_text)} "
+    if not needle:
+        return False
+    haystack = _normalize(resume_text)
+    return f" {needle} " in f" {haystack} " or _joined_run(needle.split(), haystack.split())
 
 
 # Words that say nothing about WHICH skill a requirement is about.
@@ -230,9 +262,15 @@ _CATEGORY_MEMBERS = {
 
 
 def _found(terms: list[str], text: str) -> list[str]:
-    haystack = f" {' '.join(_stem(w) for w in _canonical(_normalize(text)).split())} "
-    return [t for t in terms if f" {_stem(t)} " in haystack
-            or any(f" {_stem(m)} " in haystack for m in _CATEGORY_MEMBERS.get(t, ()))]
+    words = _canonical(_normalize(text)).split()
+    # Every word, plus every pair of neighbours written as one word, so a
+    # term written joined ("NodeJS" -> nodejs) is found in "Node.js" (node js).
+    haystack = {_stem(w) for w in words} | {_stem(a + b) for a, b in zip(words, words[1:], strict=False)}
+    # The other way round: a requirement split in two ("Node.js" -> node, js)
+    # is found in a text that writes it as one word ("NodeJS").
+    joined = {t for a, b in zip(terms, terms[1:], strict=False) if _stem(a + b) in haystack for t in (a, b)}
+    return [t for t in terms if _stem(t) in haystack or t in joined
+            or any(_stem(m) in haystack for m in _CATEGORY_MEMBERS.get(t, ()))]
 
 
 def _mentions(terms: list[str], text: str) -> bool:

@@ -4,6 +4,7 @@ model responses so they don't need Ollama running.
 """
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -19,6 +20,7 @@ from resumematch.generation.gap_analysis import (
     run_gap_analysis,
 )
 from resumematch.generation.ollama_client import GenerationTruncatedError
+from resumematch.ingest.parse_resume import parse_resume
 
 
 def make_chunks():
@@ -340,3 +342,61 @@ def test_spacing_variants_become_one_term():
     assert key_terms("GIT HUB") == key_terms("GitHub") == ["github"]
     assert key_terms("No-SQL") == key_terms("NoSQL") == ["nosql"]
     assert key_terms("Information Technology degree") == ["information", "technology", "degree"]
+
+# Normalized text in the claim checks (Phase 1). Each case was a dropped
+# match before: the old checks split the word or compared different spellings.
+
+
+def test_ligatures_and_invisible_characters_in_a_posting_do_not_split_words():
+    # The ligatures pypdf returns for tests/fixtures/pdf_artifacts.pdf, and a
+    # soft hyphen and zero-width space as they come through from Word.
+    assert _found(["efficient", "workflow"], "Led an e\ufb03cient work\ufb02ow") == ["efficient", "workflow"]
+    assert _found(["kubernetes", "typescript"], "Kuber\u00adnetes and Type\u200bScript") == [
+        "kubernetes", "typescript"]
+
+
+def test_a_quote_with_a_ligature_is_found_in_the_resume():
+    assert evidence_in_resume("e\ufb03cient work\ufb02ow", "Led an efficient workflow for the team")
+
+
+@pytest.mark.parametrize("requirement, text", [
+    ("Node.js", "Backend: NodeJS, Express"),
+    ("NodeJS", "Backend: Node.js, Express"),
+    ("TypeScript", "Frontend: Type Script, React"),
+    ("LoRA fine-tuning", "LoRA finetuning, prompt evaluation"),
+])
+def test_joined_and_split_spellings_match(requirement, text):
+    terms = key_terms(requirement)
+    assert _found(terms, text) == terms
+
+
+def test_a_missing_claim_for_a_skill_spelled_differently_is_rejected():
+    c = claim("Node.js", kind="missing", excerpt="Experience with Node.js required.")
+    check_claims([c], "Skills: NodeJS, Express, PostgreSQL")
+    assert c.issue == "listed as missing, but the resume mentions it"
+
+
+def test_a_hyphenated_quote_matches_the_parsed_resume():
+    # 04_ml_engineer_llm.pdf wraps "fine-tuning" at its own hyphen, and
+    # parse_resume joins it to "finetuning" (see tests/test_text_normalize.py).
+    # The model quotes it the way the posting spells it.
+    resume = parse_resume(Path("eval/resumes/04_ml_engineer_llm.pdf"))
+    assert "LoRA finetuning" in resume
+    c = claim("LoRA fine-tuning", quote="LoRA fine-tuning", excerpt="Hands-on LoRA fine-tuning of LLMs.")
+    check_claims([c], resume)
+    assert c.issue is None
+
+
+@pytest.mark.parametrize("requirement, text", [
+    ("Java", "JavaScript, TypeScript"),
+    ("Script", "TypeScript"),
+    ("Go", "Google Cloud"),
+])
+def test_joining_never_matches_inside_a_word(requirement, text):
+    assert not _found(key_terms(requirement), text)
+    assert not evidence_in_resume(requirement, text)
+
+
+def test_ci_cd_spellings_match():
+    terms = key_terms("CI/CD pipelines")
+    assert _found(terms, "Built CI CD pipelines in Jenkins") == terms
