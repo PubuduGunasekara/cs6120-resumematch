@@ -1,0 +1,78 @@
+Checks on the deployed demo, 2026-12-05.
+VM resumematch-demo: GCP n1-standard-4, Tesla T4 15360 MiB (driver 580.178.04), us-east1-d,
+static IP 104.196.9.231. Docker Compose with docker-compose.gcp.yml plus a VM-only file that
+publishes the site on port 80 and sets OLLAMA_NUM_PARALLEL=5 (see docs/deployment.md).
+Ollama 0.40.15 (container), llama3.2:3b. Full index: 107,528 postings, 237,902 chunks.
+Code on the VM: commit 241ad87. Requests sent from a laptop to http://104.196.9.231.
+
+== Cold start: only the Ollama container restarted (GPU memory 0 MiB), then analyses in order
+cold (model not loaded)  01_backend_java_engineer.pdf   HTTP 200 in 61.0 s
+warm                     01_backend_java_engineer.pdf   HTTP 200 in 13.7 s
+warm                     nurse.docx                     HTTP 200 in 16.8 s
+
+== Two users at the same moment (seeker and advisor, separate sessions)
+seeker@example.com | 01_backend_java_engineer.pdf | 429 | 0.4 | Another resume is being checked right now. Try again in a minute.
+advisor@example.com | nurse.docx | 200 | 11.6 | 5 postings
+
+== Search filters, repeated after the smoke test (resume 07)
+remote only (again)  HTTP 200 in 10.7 s; filter postings allowed: 12880
+state CA             HTTP 200 in 14.3 s; filter postings allowed: 10375
+no filter            HTTP 200 in 18.0 s; filter postings allowed: None
+
+== Smoke test: python scripts/smoke_test.py --base http://104.196.9.231
+PASS  health reports no problems  (0.3 s)  107,528 postings indexed
+PASS  demo accounts are listed  (0.2 s)  4 accounts
+PASS  guest assistant answers without sign-in  (0.2 s)  HTTP 200
+PASS  a wrong password is refused  (0.4 s)  HTTP 401
+PASS  signed-out requests are refused  (0.2 s)  HTTP 401
+PASS  seeker signs in  (0.4 s)  
+PASS  seeker: analyze allowed  (0.2 s)  HTTP 422
+PASS  seeker: compare allowed  (0.2 s)  HTTP 422
+PASS  seeker: tailor allowed  (0.3 s)  HTTP 422
+PASS  seeker: rank refused  (0.2 s)  HTTP 403
+PASS  seeker: admin overview refused  (0.2 s)  HTTP 403
+PASS  seeker: search filters load  (0.5 s)  HTTP 200
+PASS  advisor signs in  (0.4 s)  
+PASS  advisor: analyze allowed  (0.2 s)  HTTP 422
+PASS  advisor: compare allowed  (0.2 s)  HTTP 422
+PASS  advisor: tailor allowed  (0.2 s)  HTTP 422
+PASS  advisor: rank refused  (0.2 s)  HTTP 403
+PASS  advisor: admin overview refused  (0.2 s)  HTTP 403
+PASS  advisor: search filters load  (0.2 s)  HTTP 200
+PASS  recruiter signs in  (0.4 s)  
+PASS  recruiter: analyze refused  (0.2 s)  HTTP 403
+PASS  recruiter: compare refused  (0.2 s)  HTTP 403
+PASS  recruiter: tailor refused  (0.2 s)  HTTP 403
+PASS  recruiter: rank allowed  (0.2 s)  HTTP 422
+PASS  recruiter: admin overview refused  (0.2 s)  HTTP 403
+PASS  recruiter: search filters load  (0.2 s)  HTTP 200
+PASS  admin signs in  (0.5 s)  
+PASS  admin: analyze allowed  (0.2 s)  HTTP 422
+PASS  admin: compare allowed  (0.2 s)  HTTP 422
+PASS  admin: tailor allowed  (0.2 s)  HTTP 422
+PASS  admin: rank allowed  (0.2 s)  HTTP 422
+PASS  admin: admin overview allowed  (0.2 s)  HTTP 200
+PASS  admin: search filters load  (0.2 s)  HTTP 200
+PASS  seeker: analyze a PDF resume (01 backend)  (13.2 s)  5 postings, 18 requirements (not_found, shown), 8 of 8 quotes located in the resume, 3 claims removed by the checks
+PASS  seeker: open a cited posting  (0.2 s)  Lead Java Developer, 1 sections
+PASS  seeker: bullet rewrites  (7.8 s)  HTTP 200; 6 shown, 0 left out
+PASS  seeker: cover letter with header  (9.1 s)  4 sentences, header for 'Lead Java Developer'
+PASS  seeker: cover letter PDF download  (0.2 s)  HTTP 200, 1,833 bytes, attachment; filename="cover-letter-nlb-services.pdf"
+PASS  seeker: interview prep  (1.4 s)  HTTP 200; 1 questions, 0 templates
+PASS  seeker: compare two versions  (0.8 s)  HTTP 200 ; Your revised resume shows 8 of 18 requirements across these 4 postings, up from 7.
+PASS  seeker: chat about the report  (3.1 s)  HTTP 200 ; keys ['answer', 'by_code', 'message', 'no_answer', 'removed', 'sources']
+PASS  seeker: assistant after a report  (4.8 s)  HTTP 200 ; kind 'qa'
+PASS  seeker: filters narrow the search (remote only)  (113.1 s)  5 postings, 14 requirements (not_found, partly, shown), 3 of 3 quotes located in the resume, 5 claims removed by the checks; filters: Remote only
+PASS  seeker: explore a role  (23.5 s)  HTTP 200 ; 331 postings matched
+PASS  seeker: explore a role with a resume  (1.8 s)  HTTP 200 ; 331 postings matched
+PASS  seeker: a file that isn't a resume is refused  (0.3 s)  HTTP 422 not_resume
+PASS  seeker: a wrong file type is refused  (0.2 s)  HTTP 415 wrong_type
+PASS  advisor: analyze a Word resume (nurse)  (12.8 s)  5 postings, 7 requirements (not_found), 0 of 0 quotes located in the resume, 17 claims removed by the checks
+PASS  advisor: analyze a resume with typos (12 sysadmin)  (21.1 s)  5 postings, 10 requirements (not_found, partly), 0 of 0 quotes located in the resume, 14 claims removed by the checks
+PASS  recruiter: blind ranking of 3 resumes  (3.5 s)  Candidate 1, Candidate 2, Candidate 3; names in shown text: False
+PASS  recruiter: named ranking from a .zip  (3.4 s)  Candidate 1, Candidate 2, Candidate 3; names in shown text: False
+PASS  recruiter: explore a role  (1.9 s)  HTTP 200 
+PASS  admin: overview lists accounts and sign-ins  (0.2 s)  4 accounts, 8 recent sign-ins, 107,528 postings
+PASS  seeker: sign out ends the session  (0.4 s)  HTTP 401 after sign-out
+
+54 of 54 checks passed
