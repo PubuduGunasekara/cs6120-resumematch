@@ -5,8 +5,8 @@
 # done, no exceptions.
 set -e
 PROJECT_ID="${GCP_PROJECT_ID:?Set GCP_PROJECT_ID}"
-ZONE="${GCP_ZONE:-us-central1-a}"
-INSTANCE_NAME="${GCP_INSTANCE_NAME:-resumematch-vm}"
+ZONE="${GCP_ZONE:-us-east1-d}"
+INSTANCE_NAME="${GCP_INSTANCE_NAME:-resumematch-demo}"
 
 gcloud compute instances stop "$INSTANCE_NAME" --project="$PROJECT_ID" --zone="$ZONE"
 echo "Stopped. Verify in the console if you don't fully trust this output:"
