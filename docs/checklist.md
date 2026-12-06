@@ -70,6 +70,30 @@ Times are single requests from the smoke test run above.
 | Named ranking from a .zip | the same three resumes in one .zip | 3 ranked; 3.5 s |
 | Admin overview | admin | 4 accounts, recent sign-ins, 2,000 postings |
 
+## Run on the live demo
+
+2026-12-05, the public address http://104.196.9.231, commit `241ad87` on the demo VM (Tesla T4,
+Docker, Ollama 0.40.15, `llama3.2:3b`), the full index (107,528 postings). `scripts/smoke_test.py
+--base http://104.196.9.231` from a laptop: 54 of 54 checks passed. Full output, with the cold-start
+and two-user checks, is in `eval/runs/deploy-checks-2026-12-05.txt`; the VM is described in
+[deployment.md](deployment.md).
+
+What differs from the laptop run above:
+
+| Feature | Result on the live demo |
+|---|---|
+| Resume check, PDF (01) | 5 postings, 18 requirements, 8 of 8 shown quotes located in the resume; 13.2 s |
+| Resume check, Word (nurse) | 5 postings, 7 requirements, all not found (17 claims removed by the checks); 12.8 s |
+| Resume check with typos (12) | 5 postings, 10 requirements, not found or partly shown; 21.1 s |
+| Search filters (07, remote only) | Filter applied; 113.1 s in the smoke test, 10.7 s when repeated |
+| Explore a role ("data engineer") | 331 postings matched; 23.5 s the first time, 1.8 s with a resume right after |
+| Cover letter PDF | `cover-letter-nlb-services.pdf` for the closest match, Lead Java Developer at NLB Services |
+| Admin overview | 107,528 postings |
+
+The nurse and sysadmin reports showed no "shown" requirement in this run: the checks removed 17 and
+14 of the model's claims. Results vary between runs (see "Seen, not changed" below and the open
+issues in [design.md](design.md)).
+
 ## Found and fixed
 
 - The cover letter had no header on the page although the code built one: `/api/tailor` now returns
@@ -80,6 +104,9 @@ Times are single requests from the smoke test run above.
 - The recruiter's assistant said up to 10 resumes; the limit is 25. A test now ties the two together.
 - The browser's tab icon request returned 404 (and was redirected to sign-in): the site now has an
   icon that loads before sign-in.
+- Found while deploying: #16 had been merged into its base branch, `ishan/cover-letter-pdf`, after
+  #15 merged, so the icon, the assistant fix and these checks never reached `main`. #19 carried the
+  same commits to `main`.
 
 ## Seen, not changed
 

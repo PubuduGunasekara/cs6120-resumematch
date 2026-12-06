@@ -10,9 +10,14 @@ partly shown or not found, with the resume sentence that supports each one. The 
 proposes; code checks every claim against the resume and the cited posting, and only claims that
 pass are shown.
 
-> Status: the features below work end to end on a local machine. Retrieval and claim precision are
-> measured on all 20 test resumes against the full index (results below). See
+> Status: the features below work end to end, locally and on the public demo. Retrieval and claim
+> precision are measured on all 20 test resumes against the full index (results below). See
 > [CONTRIBUTING.md](CONTRIBUTING.md) for the plan.
+
+**Live demo:** http://104.196.9.231 (a Google Cloud VM with an NVIDIA T4 and the full index; it runs
+during the demo and grading windows). Sign in with any of the demo accounts listed under
+[Run it locally](#run-it-locally); the login page fills the password. Setup and operation:
+[docs/deployment.md](docs/deployment.md).
 
 ## Features
 
@@ -41,6 +46,8 @@ date and command for each.
 | Precision of "missing" claims, before and after the checks | 0.30 before, 0.34 after | 210 claims, same |
 | Correct claims the checks let through | 0.86 | all 425 claims |
 | Time per resume on the full index | mean 34.7 s on an Apple M4 | 20 resumes, one run each |
+| Time per resume on the full index, live demo (T4) | median 13.0 s one batched call, 10.0 s with 5 parallel calls | 5 resumes x 3 rounds, full index |
+| Every feature and role on the live demo | 54 of 54 checks passed | `scripts/smoke_test.py` against the public address |
 
 ## Stack
 
@@ -117,6 +124,7 @@ No unit test needs Ollama, the dataset or the embedding model.
 
 - [docs/design.md](docs/design.md): architecture, decisions, interfaces, results
 - [docs/checklist.md](docs/checklist.md): every feature and role checked on a running app, and how to rerun it
+- [docs/deployment.md](docs/deployment.md): the public demo on Google Cloud, how it was set up and how to run it
 - [CONTRIBUTING.md](CONTRIBUTING.md): branches, reviews, who owns what
 
 ## Team
