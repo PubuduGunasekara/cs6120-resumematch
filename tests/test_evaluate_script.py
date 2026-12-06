@@ -36,8 +36,8 @@ def test_score_retrieval_skips_resumes_that_are_not_fully_graded(tmp_path, monke
     evaluate.score_retrieval(run)
     out = capsys.readouterr().out
     assert "Not scored" in out and "b.pdf" in out
-    # a.pdf: ranks sorted to [2, 0] -> P@5 = 1/5, nDCG = 1.0 (ideal order)
-    assert "a.pdf" in out and "0.20   1.000" in out
+    # a.pdf: ranks sorted to [2, 0] -> P@5 = 1/5, strict P@5 (grade 2) = 1/5, nDCG = 1.0 (ideal order)
+    assert "a.pdf" in out and "0.20   0.20   1.000" in out
 
 
 def test_excerpts_for_git_have_no_contact_details():

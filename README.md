@@ -10,8 +10,8 @@ partly shown or not found, with the resume sentence that supports each one. The 
 proposes; code checks every claim against the resume and the cited posting, and only claims that
 pass are shown.
 
-> Status: the features below work end to end on a local machine. Evaluation is in progress: claim
-> precision has not been measured yet, and retrieval is graded for 7 of the 20 test resumes. See
+> Status: the features below work end to end on a local machine. Retrieval and claim precision are
+> measured on all 20 test resumes against the full index (results below). See
 > [CONTRIBUTING.md](CONTRIBUTING.md) for the plan.
 
 ## Features
@@ -32,11 +32,15 @@ date and command for each.
 
 | What | Result | Sample |
 |---|---|---|
-| Retrieval precision@5 (grade 1 or 2) | 0.94 mean | 7 test resumes (08 to 14), full index |
-| Retrieval nDCG@10 | 0.909 mean | same |
+| Retrieval precision@5 (grade 1 or 2 relevant) | 0.98 mean | 20 test resumes, full index |
+| Retrieval precision@5 (grade 2 only: same role, fitting level) | 0.57 mean | same |
+| Retrieval nDCG@10 | 0.893 mean | same |
 | Time per resume, one batched model call | median 20.5 s on an Apple M4, 13.2 s on a GCP T4 | 5 resumes x 3 rounds, 2,000-posting index |
 | Time per resume, 5 parallel calls on the T4 (`OLLAMA_NUM_PARALLEL=5`) | median 9.0 s | same |
-| Claim precision before and after the checks | not measured | |
+| Precision of "matched" claims, before and after the checks | 0.33 before, 0.71 after | 215 claims for the 20 test resumes, full index |
+| Precision of "missing" claims, before and after the checks | 0.30 before, 0.34 after | 210 claims, same |
+| Correct claims the checks let through | 0.86 | all 425 claims |
+| Time per resume on the full index | mean 34.7 s on an Apple M4 | 20 resumes, one run each |
 
 ## Stack
 
