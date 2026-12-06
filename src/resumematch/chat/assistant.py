@@ -87,12 +87,18 @@ def pick_job(question: str, jobs: list[dict]) -> dict | None:
     return best or next((j for j in jobs if j.get("closest")), jobs[0])
 
 
+# The most resumes one ranking takes; the same limit as api.app.MAX_CANDIDATES
+# (tests/test_assistant.py checks that the two agree).
+MAX_CANDIDATES = 25
+
+
 def help_reply(role: str, has_report: bool) -> Reply:
     """What this role can do, and the next step. Only real features."""
     if role == "recruiter":
         return Reply("help", [
             "I can help you rank candidates for a job and explore what postings for a job title ask for.",
-            "To rank candidates, open Rank candidates, paste the job description and upload up to 10 resumes. "
+            f"To rank candidates, open Rank candidates, paste the job description and upload up to {MAX_CANDIDATES} "
+            "resumes, one at a time or as a .zip. "
             "Blind review hides names, contact details, schools and graduation years until you reveal them.",
             "You can also ask me what postings for a job title ask for, for example: what do data engineer postings ask for?",
         ], [{"type": "open", "href": "/recruit", "label": "Rank candidates"},
