@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { handleSignedOut } from "@/lib/session";
+import { readError } from "@/lib/workspace";
 
 // Mirrors resumematch.api.app.tailor_to_json.
 export type Bullets = {
@@ -8,11 +10,41 @@ export type Bullets = {
   shown: { original: string; text: string; requirement: string }[];
   rejected: { original: string; text: string; issue: string }[];
 };
+// Built from the resume and the posting by code (tailor.letter_header), never by the model.
+export type LetterHeader = { name: string | null; contact: string | null; date_text: string; company: string | null; role: string };
 export type Letter = {
   kind: "letter"; message: string | null; left_out: number;
   paragraphs: { text: string; resume_quote: string | null; requirement: string | null }[][];
   rejected: { text: string; issue: string }[];
+  header: LetterHeader | null;
 };
+
+// The greeting and sign-off are added here and in frontend/letter_pdf.py (body_blocks).
+// A greeting the model wrote is kept; a sign-off it wrote at the end of the letter
+// ("Sincerely, Daniela Marquez.") is dropped, so the letter is signed once, with the
+// name taken from the resume.
+const HAS_GREETING = /^\s*(dear|to whom|hello)\b/i;
+const MODEL_SIGN_OFF = /^\s*(sincerely|best regards|kind regards|warm regards|regards|respectfully|yours truly|best)\s*,/i;
+type Sentence = Letter["paragraphs"][number][number];
+export function withoutSignOff(paragraphs: Sentence[][]): Sentence[][] {
+  const out = paragraphs.map((p) => [...p]);
+  const last = out[out.length - 1];
+  while (last?.length && MODEL_SIGN_OFF.test(last[last.length - 1].text)) last.pop();
+  return out.filter((p) => p.length);
+}
+export function greeting(body: string[]): string | null {
+  return body.length && !HAS_GREETING.test(body[0]) ? "Dear Hiring Manager," : null;
+}
+export function signOff(body: string[], h: LetterHeader | null): string[] {
+  return body.length ? ["Sincerely,", ...(h?.name ? [h.name] : [])] : [];
+}
+
+/** The header as blocks of lines: sender, date, recipient. Empty fields are left out. */
+export function headerBlocks(h: LetterHeader | null): string[][] {
+  if (!h) return [];
+  const blocks = [[h.name, h.contact], [h.date_text], [h.company, `Re: ${h.role}`]];
+  return blocks.map((b) => b.filter((line): line is string => !!line)).filter((b) => b.length);
+}
 
 type PrepItem = { requirement: string; status: string; question: string; hint: string; generated: boolean; issue: string | null };
 export type Interview = { kind: "interview"; message: string | null; items: PrepItem[]; general: PrepItem[]; templates: number };
@@ -66,6 +98,40 @@ function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) 
   );
 }
 
+/** Asks the API to typeset the letter shown on the page and saves the file it returns. */
+function DownloadLetter({ header, paragraphs }: { header: LetterHeader | null; paragraphs: string[] }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function download() {
+    setBusy(true); setError(null);
+    try {
+      const res = await fetch("/api/letter-pdf", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ header, paragraphs }),
+      });
+      if (handleSignedOut(res)) return;
+      if (!res.ok) { setError((await readError(res)).message); return; }
+      const name = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") || "")?.[1] || "cover-letter.pdf";
+      const url = URL.createObjectURL(await res.blob());
+      const a = document.createElement("a");
+      a.href = url; a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      setError("Couldn't reach the API. Is it running on port 8000?");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <button type="button" className="link-button" onClick={download} disabled={busy}>
+        {busy ? "Preparing the PDF" : "Download as PDF"}
+      </button>
+      {error && <span className="muted"> {error}</span>}
+    </>
+  );
+}
+
 export function BulletsView({ data }: { data: Bullets }) {
   if (data.message) return <p className="small muted">{data.message}</p>;
   return (
@@ -90,11 +156,23 @@ export function BulletsView({ data }: { data: Bullets }) {
 
 export function LetterView({ data }: { data: Letter }) {
   if (data.message) return <p className="small muted">{data.message}</p>;
-  const plain = data.paragraphs.map((p) => p.map((s) => s.text).join(" ")).join("\n\n");
+  const head = headerBlocks(data.header);
+  const paragraphs = withoutSignOff(data.paragraphs);
+  const body = paragraphs.map((p) => p.map((s) => s.text).join(" "));
+  const hello = greeting(body);
+  const bye = signOff(body, data.header);
+  const plain = [...head.map((b) => b.join("\n")), ...(hello ? [hello] : []), ...body, ...(bye.length ? [bye.join("\n")] : [])]
+    .join("\n\n");
   return (
     <div className="tailor-out">
       <div className="letter">
-        {data.paragraphs.map((p, i) => (
+        {head.length > 0 && (
+          <div className={data.header?.name ? "letter-head named" : "letter-head"}>
+            {head.map((b, i) => <p key={i}>{b.map((line, j) => <span key={j}>{line}<br /></span>)}</p>)}
+          </div>
+        )}
+        {hello && <p>{hello}</p>}
+        {paragraphs.map((p, i) => (
           <p key={i}>
             {p.map((s, j) => (
               <span key={j}>
@@ -105,11 +183,16 @@ export function LetterView({ data }: { data: Letter }) {
             ))}
           </p>
         ))}
+        {bye.length > 0 && <p>{bye.map((line, i) => <span key={i}>{line}<br /></span>)}</p>}
       </div>
-      <p className="small"><CopyButton text={plain} label="Copy the letter" /></p>
+      <p className="small letter-actions">
+        <CopyButton text={plain} label="Copy the letter" /> <DownloadLetter header={data.header} paragraphs={body} />
+      </p>
       <p className="small muted">
-        Underlined sentences come from your resume (hover to see the line). This is a draft to edit: tools, names
-        and numbers were checked against your resume, ordinary phrasing was not.
+        Underlined sentences come from your resume (hover to see the line). The name, contact line, company and
+        role at the top, the greeting and the sign-off are filled in from your resume and the posting, not
+        written by the model. This is a draft to
+        edit: tools, names and numbers were checked against your resume, ordinary phrasing was not.
         {data.left_out > 0 && ` ${data.left_out} repeated or extra general ${data.left_out === 1 ? "sentence was" : "sentences were"} left out.`}
       </p>
       {data.rejected.length > 0 && (

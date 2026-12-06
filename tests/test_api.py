@@ -250,6 +250,34 @@ def test_tailor_letter_cites_evidence_and_passes_it_on(monkeypatch):
     assert body["paragraphs"][1] == [{"text": "I hold ACLS.", "resume_quote": "ACLS, BLS", "requirement": "ACLS"}]
 
 
+def test_tailor_letter_returns_the_header_built_in_code(monkeypatch):
+    from resumematch.generation.tailor import LetterHeader, TailorResult
+    _fake_tailor_store(monkeypatch, [{"text": "ACLS required.", "title": "RN ICU", "company_name": "Acme", "section": "description"}])
+    header = LetterHeader("Maria Delgado", "maria@example.com", "December 5, 2026", "Acme", "RN ICU")
+    monkeypatch.setattr(api.tailor, "draft_letter", lambda *a: TailorResult("letter", header=header))
+    body = TestClient(api.app).post("/api/tailor", json={"kind": "letter", "job_id": "7", "resume_text": RESUME}).json()
+    assert body["header"] == {"name": "Maria Delgado", "contact": "maria@example.com", "date_text": "December 5, 2026",
+                              "company": "Acme", "role": "RN ICU"}
+    assert body["message"].startswith("Nothing on this resume")
+
+
+def test_letter_pdf_returns_the_letter_as_a_download():
+    header = {"name": "Maria Delgado", "contact": "maria@example.com", "date_text": "December 5, 2026",
+              "company": "Southcoast Health", "role": "RN ICU"}
+    r = TestClient(api.app).post("/api/letter-pdf", json={"header": header, "paragraphs": ["I hold ACLS.", " "]})
+    assert r.status_code == 200 and r.headers["content-type"] == "application/pdf"
+    assert r.headers["content-disposition"] == 'attachment; filename="cover-letter-southcoast-health.pdf"'
+    assert r.content.startswith(b"%PDF-")
+
+
+def test_letter_pdf_refuses_an_empty_or_oversized_letter():
+    c = TestClient(api.app)
+    r = c.post("/api/letter-pdf", json={"paragraphs": [" "]})
+    assert r.status_code == 400 and r.json()["detail"]["code"] == "no_letter"
+    r = c.post("/api/letter-pdf", json={"paragraphs": ["word " * 3000]})
+    assert r.status_code == 400 and r.json()["detail"]["code"] == "letter_too_long"
+
+
 def test_tailor_refuses_bad_requests(monkeypatch):
     _fake_tailor_store(monkeypatch, [])
     c = TestClient(api.app)

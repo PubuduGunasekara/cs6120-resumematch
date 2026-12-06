@@ -25,6 +25,9 @@ fastapi==0.162.2
 uvicorn==0.54.0
 python-multipart==0.0.20
 
+# Cover letter download (frontend/letter_pdf.py)
+fpdf2==2.9.0
+
 # Config
 python-dotenv==1.0.1
 PyYAML==6.0.2
