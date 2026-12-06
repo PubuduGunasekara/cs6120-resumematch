@@ -14,6 +14,6 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  // Everything except the login page, the API proxy and Next.js assets.
-  matcher: ["/((?!login|api|_next|favicon.ico).*)"],
+  // Everything except the login page, the API proxy, Next.js assets and the tab icon.
+  matcher: ["/((?!login|api|_next|favicon.ico|icon.svg).*)"],
 };

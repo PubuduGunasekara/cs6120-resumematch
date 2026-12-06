@@ -116,6 +116,7 @@ No unit test needs Ollama, the dataset or the embedding model.
 ## Docs
 
 - [docs/design.md](docs/design.md): architecture, decisions, interfaces, results
+- [docs/checklist.md](docs/checklist.md): every feature and role checked on a running app, and how to rerun it
 - [CONTRIBUTING.md](CONTRIBUTING.md): branches, reviews, who owns what
 
 ## Team
