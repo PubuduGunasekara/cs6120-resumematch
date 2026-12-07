@@ -174,7 +174,9 @@ allows, and the API enforces them; the site's middleware only redirects signed-o
 - **GPU VM:** `docker-compose.gcp.yml` and `gcp/start.sh` create a GCP VM with an NVIDIA T4 GPU.
   The index is built locally and copied up so the VM only does inference. `gcp/stop.sh` stops it.
   It runs the same API and site services; set `SESSION_SECRET`, and `COOKIE_SECURE=1` once it is
-  served over HTTPS.
+  served over HTTPS. The public demo (http://104.196.9.231) adds `docker-compose.demo.yml`: site on
+  port 80, `OLLAMA_NUM_PARALLEL=5`. Its setup, operation and measurements are in
+  [deployment.md](deployment.md).
 
 ## Results
 
@@ -189,6 +191,12 @@ and date.
 | Latency per resume, Apple M4 | Medians: batched 20.5 s, per-posting 29.5 s, parallel 28.3 s. Claims kept: 13, 15, 15. 0 of 165 model calls failed | Apple M4, 16 GB RAM, Ollama 0.40.19 | 5 resumes (01, 04, 12, accountant, nurse) x 3 rounds after 1 warm-up; 2,000-posting index (3,925 chunks); llama3.2:3b | 2026-12-05 | `eval/runs/latency-m4.csv` (`scripts/benchmark.py --modes batched per-posting parallel --runs 3 --csv`) |
 | Latency per resume, T4, default Ollama | Medians: batched 13.2 s, per-posting 19.3 s, parallel 19.5 s. Claims kept: 12, 14, 15. 0 of 165 model calls failed | GCP n1-standard-4, Tesla T4 15 GB (driver 580.178.04), Ollama 0.40.21 | 5 resumes (01, 04, 12, accountant, nurse) x 3 rounds after 1 warm-up; 2,000-posting index (3,925 chunks); llama3.2:3b | 2026-12-05 | `eval/runs/latency-t4.csv`, `eval/runs/latency-t4-gpu.txt` |
 | Latency per resume, T4, `OLLAMA_NUM_PARALLEL=5` | Medians: batched 12.3 s, parallel 9.0 s. Claims kept: 11, 14. 0 of 90 model calls failed | Same VM, Ollama server set to 5 parallel requests | 5 resumes (01, 04, 12, accountant, nurse) x 3 rounds after 1 warm-up; 2,000-posting index (3,925 chunks); llama3.2:3b; per-posting not run | 2026-12-05 | `eval/runs/latency-t4-par5.csv` (`--modes batched parallel`) |
+| Latency per resume, T4, full index (the deployed demo) | Medians: batched 13.0 s (min 9.5, max 25.3), parallel 10.0 s (min 8.1, max 24.2). Claims proposed 24 and 30, kept 13 and 18. 0 of 15 batched and 0 of 75 parallel model calls failed | Demo VM: GCP n1-standard-4, Tesla T4 15 GB (driver 580.178.04), Docker; Ollama 0.40.15 container with `OLLAMA_NUM_PARALLEL=5`; API container with CPU-only PyTorch | 5 resumes (01, 04, 12, accountant, nurse) x 3 rounds after 1 warm-up; full index (107,528 postings, 237,902 chunks); llama3.2:3b | 2026-12-05 | `eval/runs/latency-t4-full.csv`, `eval/runs/latency-t4-full.json` (`scripts/benchmark.py ... --modes batched parallel --runs 3`, run in the `api` container) |
+| Retrieval stages on the full index | Medians: validate and parse 0.062 s, typo correction 0.007 s, split 0.008 s, embed 0.397 s (CPU), search 0.290 s, excerpts 0.020 s; 0.78 s in all | As above | As above | 2026-12-05 | `scripts/benchmark.py` output, retrieval stages line |
+| GPU load during the full-index run | Peak 96% utilization, 6,863 of 15,360 MiB, 65.4 W; mean utilization 66% over 47 readings | Tesla T4 | `nvidia-smi` every 10 s during the run above | 2026-12-05 | `eval/runs/latency-t4-full-gpu.csv` |
+| Cold start of the deployed demo | First analysis after restarting the Ollama container (model not in GPU memory): 61.0 s. The next two: 13.7 s and 16.8 s | Demo VM, requests from a laptop to the public address | Resumes 01, 01, nurse | 2026-12-05 | `eval/runs/deploy-checks-2026-12-05.txt` |
+| Two users at the same moment | The second request got HTTP 429 ("Another resume is being checked right now") in 0.4 s; the first finished in 11.6 s | As above | One seeker and one advisor session | 2026-12-05 | `eval/runs/deploy-checks-2026-12-05.txt` |
+| Every feature and role on the public address | 54 of 54 checks passed | As above | `scripts/smoke_test.py --base http://104.196.9.231`, full index | 2026-12-05 | `eval/runs/deploy-checks-2026-12-05.txt` |
 | Verified claims per second (median of each run's kept claims / total time) | M4 batched 0.60. T4 default batched 0.91. T4 with 5 slots: batched 0.96, parallel 1.65 | As above | As above | 2026-12-05 | `scripts/plot_latency.py` summary table; `docs/figures/latency_by_mode.png` |
 | Time outside the model call | Retrieval stages (parse, typo correction, split, embed, search, excerpts) sum to 0.31 s on the M4 and 0.12 s on the T4 (medians) | As above | As above | 2026-12-05 | `scripts/benchmark.py` output, retrieval stages line |
 | GPU load during parallel generation, 5 slots | 96% utilization, 64 of 70 W, 7.2 of 15.4 GB memory (Ollama 6.9 GB) | Tesla T4 | One `nvidia-smi` reading during the run | 2026-12-05 | `nvidia-smi` |

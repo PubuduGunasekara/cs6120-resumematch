@@ -1,0 +1,10 @@
+# Demo settings for the public GCP VM, used on top of docker-compose.gcp.yml:
+#   docker compose -f docker-compose.gcp.yml -f docker-compose.demo.yml up --build -d
+# See docs/deployment.md.
+services:
+  ollama:
+    environment:
+      - OLLAMA_NUM_PARALLEL=5      # the setting behind the parallel latency rows in docs/design.md
+  web:
+    ports: !override
+      - "80:3100"                  # public site on port 80 instead of 3100

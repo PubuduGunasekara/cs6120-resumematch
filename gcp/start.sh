@@ -6,8 +6,8 @@
 # Fill in these four values before first use:
 set -e
 PROJECT_ID="${GCP_PROJECT_ID:?Set GCP_PROJECT_ID}"
-ZONE="${GCP_ZONE:-us-central1-a}"
-INSTANCE_NAME="${GCP_INSTANCE_NAME:-resumematch-vm}"
+ZONE="${GCP_ZONE:-us-east1-d}"
+INSTANCE_NAME="${GCP_INSTANCE_NAME:-resumematch-demo}"
 MACHINE_TYPE="n1-standard-4"
 GPU_TYPE="nvidia-tesla-t4"
 
@@ -20,20 +20,19 @@ if [ -z "$EXISTS" ]; then
     --machine-type="$MACHINE_TYPE" \
     --accelerator="type=$GPU_TYPE,count=1" \
     --maintenance-policy=TERMINATE \
-    --image-family=common-cu121 --image-project=deeplearning-platform-release \
-    --boot-disk-size=100GB
-  echo "VM created. SSH in once, install nvidia-container-toolkit + docker-compose, clone this repo."
+    --image-family=common-cu129-ubuntu-2204-nvidia-580 --image-project=deeplearning-platform-release \
+    --boot-disk-size=100GB --tags=http-server
+  echo "VM created. SSH in once and follow docs/deployment.md (Docker, NVIDIA Container Toolkit, index, .env)."
 else
   echo "Starting existing instance $INSTANCE_NAME..."
   gcloud compute instances start "$INSTANCE_NAME" --project="$PROJECT_ID" --zone="$ZONE"
 fi
 
 echo ""
-echo "Once it's up: ssh in, cd into the repo, and run:"
-echo "  docker-compose -f docker-compose.gcp.yml up --build -d"
-echo "The site is then on port 3100 of the VM (the API runs behind it and has no public port)."
-echo "Allow that port once, for your own IP only:"
-echo "  gcloud compute firewall-rules create resumematch-web --project=$PROJECT_ID --allow=tcp:3100 --source-ranges=<your IP>/32"
+echo "The containers restart on their own when the VM starts (restart: unless-stopped)."
+echo "The first analysis after a start loads the model and is slow; run one before a demo."
+echo "Set up once (see docs/deployment.md), the site is on port 80 of the VM:"
+echo "  docker compose -f docker-compose.gcp.yml -f docker-compose.demo.yml up --build -d"
+echo "The tag http-server lets the project's default-allow-http firewall rule reach port 80."
 echo ""
-echo "REMEMBER: run gcp/stop.sh the moment you're done. At ~\$0.50-0.55/hr,"
 echo "A T4 VM costs about \$0.50 an hour. Run ./gcp/stop.sh when you are done."
